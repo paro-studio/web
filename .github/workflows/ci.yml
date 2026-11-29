@@ -119,6 +119,9 @@ jobs:
       - name: Assert new accounts are Google only, apart from the review account
         run: psql -v ON_ERROR_STOP=1 -f supabase/ci/assert_google_only_signups.sql
 
+      - name: Assert only creators can post, and revoked creators keep their prompts
+        run: psql -v ON_ERROR_STOP=1 -f supabase/ci/assert_creator_only_posting.sql
+
   # A workflow with a syntax or expression error does not fail, it just never
   # runs. This catches that, plus shell mistakes inside run steps.
   actionlint:

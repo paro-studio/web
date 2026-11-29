@@ -32,10 +32,12 @@ insert into auth.users (id) values
   ('22222222-2222-2222-2222-222222222222'),
   ('33333333-3333-3333-3333-333333333333');
 
-insert into public.profiles (id, username) values
-  ('11111111-1111-1111-1111-111111111111', 'abuse_limits'),
-  ('22222222-2222-2222-2222-222222222222', 'someone_else'),
-  ('33333333-3333-3333-3333-333333333333', null);
+-- Creators, so these tests check their own rules; posting itself is for
+-- creators since 20261129000000 (see assert_creator_only_posting.sql).
+insert into public.profiles (id, username, is_creator) values
+  ('11111111-1111-1111-1111-111111111111', 'abuse_limits', true),
+  ('22222222-2222-2222-2222-222222222222', 'someone_else', true),
+  ('33333333-3333-3333-3333-333333333333', null, true);
 
 insert into storage.buckets (id, name, public) values
   ('avatars', 'avatars', true),

@@ -4,7 +4,8 @@
 --      grant and revoke functions, signed in or not
 --   2. grants and revokes are recorded with actor and reason, creator_since
 --      follows them, and history survives revoke and reinstatement
---   3. posting is unchanged: a non-creator still posts, up to the daily limit
+--   3. a non-creator cannot post (since 20261129000000; the rest of the
+--      posting rules are in assert_creator_only_posting.sql)
 --
 -- The checks in 1 and 3 run as the `authenticated` role, so grants and RLS
 -- apply as they do for the API. Everything is rolled back.
@@ -196,7 +197,7 @@ begin
 end;
 $$;
 
--- 3. Posting is unchanged: a non-creator still posts, up to the daily limit ---
+-- 3. A non-creator cannot post ----------------------------------------------
 
 set local role authenticated;
 
@@ -209,15 +210,10 @@ begin
     raise exception 'the poster in this test must not be a creator';
   end if;
 
-  for i in 1..3 loop
-    insert into public.prompts (user_id, title, prompt, image_url, ai_tool)
-    values (me::uuid, 't', 'p', img, 'Midjourney');
-  end loop;
-
   perform pg_temp.expect_error(format(
     $f$insert into public.prompts (user_id, title, prompt, image_url, ai_tool)
        values (%L, 't', 'p', %L, 'Midjourney')$f$, me, img),
-    'P0001', 'a fourth upload in one day');
+    '42501', 'a non-creator posting');
 end;
 $$;
 
