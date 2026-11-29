@@ -1,17 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, isOwnImage, isPreviewBot, isUuid, previewHtml, profileTags, promptTags, toolLabel } from "./linkPreview";
+import {
+  escapeHtml,
+  isCrawler,
+  isOwnImage,
+  isUuid,
+  previewHtml,
+  profileBody,
+  profileTags,
+  promptBody,
+  promptTags,
+  toolLabel,
+} from "./linkPreview";
 
 const prompt = {
   id: "3ebe292d-8eaf-4293-95fc-a807f79f6b0b",
   title: "Stitched",
   imageUrl: "https://x.supabase.co/storage/v1/object/public/prompt-images/u/a.jpg",
   tool: "Nano Banana",
+  aiTool: "NANO BANANA (Gemini)",
   tags: ["photoshoot", "fantasy", "cinematic", "design"],
+  creatorId: "11111111-1111-1111-1111-111111111111",
   creatorName: "Paro",
   verified: true,
 };
 
-describe("isPreviewBot", () => {
+describe("isCrawler", () => {
   it.each([
     "WhatsApp/2.23.20.0 A",
     "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
@@ -20,18 +33,21 @@ describe("isPreviewBot", () => {
     "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
     "TelegramBot (like TwitterBot)",
     "Slackbot-LinkExpanding 1.0",
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)",
+    "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
   ])("recognises %s", (userAgent) => {
-    expect(isPreviewBot(userAgent)).toBe(true);
+    expect(isCrawler(userAgent)).toBe(true);
   });
 
   it.each([
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0 Safari/537.36",
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Version/17.0 Mobile/15E148 Safari/604.1",
-    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
     "",
     null,
   ])("leaves %s to the normal app", (userAgent) => {
-    expect(isPreviewBot(userAgent)).toBe(false);
+    expect(isCrawler(userAgent)).toBe(false);
   });
 });
 
@@ -80,10 +96,53 @@ describe("preview tags", () => {
   });
 
   it("escapes anything a user wrote, so a title can't inject HTML", () => {
-    const html = previewHtml(promptTags({ ...prompt, title: `"><script>alert(1)</script>` }));
+    const evil = { ...prompt, title: `"><script>alert(1)</script>`, creatorName: "<b>x</b>", tags: ["<i>"] };
+    const html = previewHtml(promptTags(evil), promptBody(evil));
 
     expect(html).not.toContain("<script>");
+    expect(html).not.toContain("<b>");
+    expect(html).not.toContain("<i>");
     expect(html).toContain("&quot;&gt;&lt;script&gt;");
     expect(escapeHtml(`a&b'c`)).toBe("a&amp;b&#39;c");
+
+    const profile = { id: "p", name: "<b>x</b>", username: "u", bio: "<script>" };
+    const profileHtml = previewHtml(profileTags(profile), profileBody(profile, [{ id: prompt.id, title: "</a><script>" }]));
+    expect(profileHtml).not.toContain("<script>");
+    expect(profileHtml).not.toContain("<b>");
+  });
+});
+
+describe("search pages", () => {
+  it("gives a prompt a search title, while link cards keep theirs", () => {
+    const html = previewHtml(promptTags(prompt), promptBody(prompt));
+
+    expect(html).toContain("<title>Stitched: Gemini Nano Banana prompt | Paro</title>");
+    expect(html).toContain('<meta name="description" content="Recreate &quot;Stitched&quot; with Gemini Nano Banana.');
+    expect(html).toContain('<meta property="og:title" content="Stitched by Paro" />');
+    expect(html).toContain(`<link rel="canonical" href="https://www.parostudios.in/prompt/${prompt.id}" />`);
+  });
+
+  it("shows the image, creator, tool and tags, linked to the creator", () => {
+    const html = promptBody(prompt);
+
+    expect(html).toContain("<h1>Stitched</h1>");
+    expect(html).toContain(`<img src="${prompt.imageUrl}" alt="Stitched, an AI image made with Gemini Nano Banana" />`);
+    expect(html).toContain(`<a href="https://www.parostudios.in/profile/${prompt.creatorId}">Paro</a>`);
+    expect(html).toContain("Tags: photoshoot, fantasy, cinematic, design");
+    expect(html).toContain("AI tool: Gemini Nano Banana");
+  });
+
+  it("lists a creator's prompts on their page", () => {
+    const profile = { id: "p", name: "Aashu", username: "softaspause", bio: " I make things " };
+    const html = previewHtml(profileTags(profile), profileBody(profile, [{ id: prompt.id, title: "Stitched" }]));
+
+    expect(html).toContain("<title>Aashu (@softaspause): AI image prompts | Paro</title>");
+    expect(html).toContain("<p>I make things</p>");
+    expect(html).toContain(`<li><a href="https://www.parostudios.in/prompt/${prompt.id}">Stitched</a></li>`);
+    expect(profileBody(profile, [])).not.toContain("<h2>");
+  });
+
+  it("keeps the old page for a link card without a body", () => {
+    expect(previewHtml(promptTags(prompt))).toContain("Open on Paro</a>");
   });
 });

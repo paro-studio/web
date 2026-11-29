@@ -18,5 +18,5 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "middleware.ts", "api/**/*.ts", "src/lib/linkPreview.ts"]
+  "include": ["vite.config.ts", "middleware.ts", "api/**/*.ts", "src/lib/linkPreview.ts", "src/lib/pageMeta.ts", "src/lib/sitemap.ts"]
 }

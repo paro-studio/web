@@ -59,6 +59,10 @@
   ],
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
       "source": "/((?!assets/|api/|\\.well-known/).*)",
       "destination": "/index.html"
     }
