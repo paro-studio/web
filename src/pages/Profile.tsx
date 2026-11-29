@@ -23,6 +23,8 @@ import { useToast } from "@/hooks/use-toast";
 import type { PromptWithDetails } from "@/hooks/usePrompts";
 import { Plus, Sparkles } from "lucide-react";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { usePageMeta } from "@/hooks/usePageMeta";
+import { profilePageDescription, profilePageTitle, profileUrl } from "@/lib/pageMeta";
 
 export default function Profile() {
   const { id } = useParams<{ id: string }>();
@@ -59,6 +61,16 @@ export default function Profile() {
     },
     enabled: !!id,
   });
+
+  usePageMeta(
+    profile
+      ? {
+          title: profilePageTitle(profile.display_name, profile.username),
+          description: profilePageDescription(profile.display_name, profile.bio),
+          canonical: profileUrl(profile.id),
+        }
+      : null
+  );
 
   const { data: prompts, isLoading: promptsLoading, isError: promptsError, isFetching: promptsFetching, refetch: refetchPrompts } = useQuery({
     queryKey: ["profile-prompts", profile?.id, currentUserProfile?.id],

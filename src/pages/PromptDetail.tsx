@@ -29,6 +29,8 @@ import { getPromptRating, getPromptRatings, getUserPromptRating } from "@/servic
 import { recordViewIfEligible } from "@/lib/viewTracking";
 import { isMissingRowError } from "@/lib/errors";
 import { rankRelatedPrompts } from "@/lib/relatedPrompts";
+import { usePageMeta } from "@/hooks/usePageMeta";
+import { promptPageDescription, promptPageTitle, promptUrl } from "@/lib/pageMeta";
 
 type PromptDetailData = PromptWithDetails & { userRating?: number | null };
 
@@ -149,6 +151,21 @@ export default function PromptDetail() {
     structuralSharing: false,
     enabled: !!id,
   });
+
+  usePageMeta(
+    prompt
+      ? {
+          title: promptPageTitle(prompt.title, prompt.toolUsed),
+          description: promptPageDescription({
+            title: prompt.title,
+            aiTool: prompt.toolUsed,
+            creatorName: prompt.creator?.displayName ?? "a Paro creator",
+            tags: prompt.tags ?? [],
+          }),
+          canonical: promptUrl(prompt.id),
+        }
+      : null
+  );
 
   const likeMutation = useSocialMutation("like", user?.id, id);
   const saveMutation = useSocialMutation("save", user?.id, id);

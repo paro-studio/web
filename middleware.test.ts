@@ -3,10 +3,12 @@ import middleware from "./middleware";
 
 const ID = "3ebe292d-8eaf-4293-95fc-a807f79f6b0b";
 const BOT = "WhatsApp/2.23.20.0 A";
+const GOOGLE = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
 const BROWSER = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/130.0 Safari/537.36";
 
 const row = {
   id: ID,
+  user_id: "11111111-1111-1111-1111-111111111111",
   title: "Stitched",
   image_url: "https://x.supabase.co/storage/v1/object/public/prompt-images/u/a.jpg",
   ai_tool: "NANO BANANA (Gemini)",
@@ -52,12 +54,45 @@ describe("link preview middleware", () => {
     expect(String(fetchMock.mock.calls[0][0])).not.toMatch(/[,=]prompt[,&]/);
   });
 
-  it("answers a bot on a profile link", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify([{ id: ID, username: "softaspause", full_name: "Aashu", bio: "Hi" }]))
+  it("answers a search engine with the image and details, and never the prompt text", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify([{ ...row, prompt: "SECRET PROMPT TEXT" }])));
+
+    const html = await (await visit(`/prompt/${ID}`, GOOGLE)).text();
+
+    expect(html).toContain("<title>Stitched: Gemini Nano Banana prompt | Paro</title>");
+    expect(html).toContain(`<img src="${row.image_url}"`);
+    expect(html).toContain(`/profile/${row.user_id}`);
+    expect(html).not.toContain("SECRET PROMPT TEXT");
+  });
+
+  it("answers a bot on a profile link, with links to their prompts", async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            String(url).includes("/profiles?")
+              ? [{ id: ID, username: "softaspause", full_name: "Aashu", bio: "Hi" }]
+              : [{ id: ID, title: "Stitched" }]
+          )
+        )
+      )
     );
 
-    expect(await (await visit(`/profile/${ID}`, BOT)).text()).toContain("Aashu (@softaspause) on Paro");
+    const html = await (await visit(`/profile/${ID}`, GOOGLE)).text();
+    expect(html).toContain("Aashu (@softaspause) on Paro");
+    expect(html).toContain(`<a href="https://www.parostudios.in/prompt/${ID}">Stitched</a>`);
+  });
+
+  it("still answers on a profile when its prompts can't be loaded", async () => {
+    fetchMock.mockImplementation((url: string) =>
+      String(url).includes("/profiles?")
+        ? Promise.resolve(new Response(JSON.stringify([{ id: ID, username: "softaspause", full_name: "Aashu", bio: "" }])))
+        : Promise.resolve(new Response("{}", { status: 500 }))
+    );
+
+    const response = await visit(`/profile/${ID}`, BOT);
+    expect(carriedOn(response)).toBe(false);
+    expect(await response.text()).toContain("<h1>Aashu</h1>");
   });
 
   it("does not query for a malformed id", async () => {
