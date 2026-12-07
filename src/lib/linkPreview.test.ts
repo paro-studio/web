@@ -128,8 +128,21 @@ describe("search pages", () => {
     expect(html).toContain("<h1>Stitched</h1>");
     expect(html).toContain(`<img src="${prompt.imageUrl}" alt="Stitched, an AI image made with Gemini Nano Banana" />`);
     expect(html).toContain(`<a href="https://www.parostudios.in/profile/${prompt.creatorId}">Paro</a>`);
-    expect(html).toContain("Tags: photoshoot, fantasy, cinematic, design");
-    expect(html).toContain("AI tool: Gemini Nano Banana");
+    expect(html).toContain('<a href="https://www.parostudios.in/tags/photoshoot">photoshoot</a>');
+    expect(html).toContain('AI tool: <a href="https://www.parostudios.in/tools/gemini">Gemini Nano Banana</a>');
+  });
+
+  it("leaves a tag that can't have a page as plain text", () => {
+    const html = promptBody({ ...prompt, tags: ["sci-fi", "movie poster"] });
+
+    expect(html).toContain('Tags: sci-fi, <a href="https://www.parostudios.in/tags/movie-poster">movie poster</a>');
+  });
+
+  it("links related prompts", () => {
+    const html = promptBody(prompt, [{ id: "3ebe292d-8eaf-4293-95fc-a807f79f6b0c", title: "Ribbon" }]);
+
+    expect(html).toContain("<h2>More like this</h2>");
+    expect(html).toContain('<a href="https://www.parostudios.in/prompt/3ebe292d-8eaf-4293-95fc-a807f79f6b0c">Ribbon</a>');
   });
 
   it("lists a creator's prompts on their page", () => {

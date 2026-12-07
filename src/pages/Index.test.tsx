@@ -3,17 +3,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Index from "./Index";
+import { collectionFor, type Collection } from "@/lib/collections";
 
 let mockPrompts: unknown[] = [];
 let mockLoading = false;
 let mockHasNextPage = false;
 let mockTotalRows = 1;
 let requestedPage: number | undefined;
+let requested: { selectedTags?: string[]; aiTool?: string } = {};
 
 vi.mock("@/hooks/usePrompts", () => ({
   FEED_PAGE_SIZE: 50,
-  usePrompts: (options: { page?: number }) => {
+  usePrompts: (options: { page?: number; selectedTags?: string[]; aiTool?: string }) => {
     requestedPage = options.page;
+    requested = options;
     return {
       data: mockPrompts,
       isLoading: mockLoading,
@@ -40,10 +43,10 @@ vi.mock("@/services/supabase/client", () => ({
 
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="url">{location.search}</output>;
+  return <output data-testid="url">{location.pathname + location.search}</output>;
 }
 
-function renderIndex(initialEntries = ["/"]) {
+function renderIndex(initialEntries = ["/"], collection?: Collection) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -51,7 +54,7 @@ function renderIndex(initialEntries = ["/"]) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={initialEntries}>
-        <Index />
+        <Index collection={collection} />
         <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>
@@ -131,7 +134,7 @@ describe("Index Page pagination", () => {
     expect(screen.getByRole("button", { name: "Previous page" })).toHaveClass("invisible");
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
 
-    expect(screen.getByTestId("url")).toHaveTextContent("?page=2");
+    expect(screen.getByTestId("url")).toHaveTextContent("/?page=2");
     expect(requestedPage).toBe(2);
     expect(screen.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
@@ -143,7 +146,7 @@ describe("Index Page pagination", () => {
     renderIndex();
 
     fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
-    expect(screen.getByTestId("url")).toHaveTextContent("?page=2");
+    expect(screen.getByTestId("url")).toHaveTextContent("/?page=2");
     expect(screen.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -154,7 +157,7 @@ describe("Index Page pagination", () => {
     expect(screen.getByRole("button", { name: "Next page" })).toHaveClass("invisible");
     fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
 
-    expect(screen.getByTestId("url")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("url")).toHaveTextContent(/^\/$/);
     expect(requestedPage).toBe(1);
   });
 
@@ -173,5 +176,58 @@ describe("Index Page pagination", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Back to the first page" }));
     expect(requestedPage).toBe(1);
+  });
+});
+
+describe("tag and tool pages", () => {
+  beforeEach(() => {
+    mockPrompts = [
+      {
+        id: "p1",
+        title: "A prompt",
+        imageUrl: "",
+        toolUsed: "",
+        viewCount: 0,
+        copyCount: 0,
+        createdAt: "2026-01-01T00:00:00Z",
+        tags: [],
+        creator: { id: "c", username: "c", displayName: "C", avatarUrl: null, verified: false },
+        likeCount: 0,
+        isLiked: false,
+        isSaved: false,
+      },
+    ];
+    mockLoading = false;
+    mockTotalRows = 10;
+  });
+
+  it("shows a tag page's own heading and holds the feed to that tag", () => {
+    renderIndex(["/tags/vintage"], collectionFor("tag", "vintage")!);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Vintage AI image prompts" })).toBeInTheDocument();
+    expect(screen.getByText(/AI images in the vintage style/)).toBeInTheDocument();
+    expect(requested.selectedTags).toEqual(["vintage"]);
+  });
+
+  it("holds a tool page to that tool", () => {
+    renderIndex(["/tools/gemini"], collectionFor("tool", "gemini")!);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Gemini Nano Banana image prompts" })).toBeInTheDocument();
+    expect(requested.aiTool).toBe("NANO BANANA (Gemini)");
+    expect(requested.selectedTags).toEqual([]);
+  });
+
+  it("moves to another tag's page, keeping the sort, and back to the feed", () => {
+    renderIndex(["/tags/vintage?sort=newest"], collectionFor("tag", "vintage")!);
+
+    fireEvent.click(screen.getByRole("button", { name: "fantasy" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/tags/fantasy?sort=newest");
+  });
+
+  it("keeps a thin tag page out of search", () => {
+    mockTotalRows = 2;
+    renderIndex(["/tags/vintage"], collectionFor("tag", "vintage")!);
+
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
   });
 });

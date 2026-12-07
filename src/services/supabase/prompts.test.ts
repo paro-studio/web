@@ -307,6 +307,20 @@ describe("prompts service", () => {
       expect(prompts[0].title).toBe("Cyberpunk City");
     });
 
+    it("holds results to one tool, exactly as stored", async () => {
+      const limitMock = vi.fn().mockResolvedValue({ data: [mockDbPrompts[0]], error: null });
+      const orderMock = vi.fn().mockReturnValue({ limit: limitMock });
+      const eqMock = vi.fn().mockReturnValue({ order: orderMock });
+      const selectMock = vi.fn().mockReturnValue({ eq: eqMock });
+
+      vi.mocked(supabase.from).mockReturnValue({ select: selectMock } as never);
+
+      const { error } = await searchPrompts({ aiTool: "NANO BANANA (Gemini)", limit: 10 });
+
+      expect(eqMock).toHaveBeenCalledWith("ai_tool", "NANO BANANA (Gemini)");
+      expect(error).toBeNull();
+    });
+
     it("filters by tags using overlaps on tags index", async () => {
       const limitMock = vi.fn().mockResolvedValue({
         data: [mockDbPrompts[0]],

@@ -31,6 +31,7 @@ import { isMissingRowError } from "@/lib/errors";
 import { rankRelatedPrompts } from "@/lib/relatedPrompts";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { NOT_FOUND_META, promptPageDescription, promptPageTitle, promptUrl } from "@/lib/pageMeta";
+import { tagHref } from "@/lib/collections";
 
 type PromptDetailData = PromptWithDetails & { userRating?: number | null };
 
@@ -672,7 +673,7 @@ export default function PromptDetail() {
                     {prompt.tags.map((tag: string) => (
                       <Link
                         key={tag}
-                        to={`/?tag=${tag}`}
+                        to={tagHref(tag)}
                         className="px-2 py-0.5 text-xs bg-secondary text-secondary-foreground rounded-sm hover:bg-secondary/80 transition-colors"
                       >
                         {tag}
