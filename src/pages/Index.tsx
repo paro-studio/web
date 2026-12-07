@@ -1,4 +1,5 @@
 import { QueryError } from "@/components/QueryError";
+import { MasonryGrid } from "@/components/feed/MasonryGrid";
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { Sparkles, Plus } from "lucide-react";
@@ -30,7 +31,10 @@ import {
 const HOME_META = { title: SITE_TITLE, description: SITE_DESCRIPTION, canonical: `${SITE_URL}/` };
 
 type SortOption = "trending" | "newest" | "most_copied";
-const SORT_OPTIONS: SortOption[] = ["trending", "newest", "most_copied"];
+// Newest first, and the default: the feed opens on what was just posted, the
+// same as the app. Trending ranked the same prompts on top for weeks.
+const SORT_OPTIONS: SortOption[] = ["newest", "trending", "most_copied"];
+const DEFAULT_SORT: SortOption = "newest";
 
 /**
  * The feed. With a collection it is a tag or tool page (/tags/vintage,
@@ -48,7 +52,7 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
   const sortParam = searchParams.get("sort");
   const sortBy: SortOption = SORT_OPTIONS.includes(sortParam as SortOption)
     ? (sortParam as SortOption)
-    : "trending";
+    : DEFAULT_SORT;
   const collectionTag = collection?.kind === "tag" ? collection.tag : null;
   const selectedTags = useMemo(
     () => (collectionTag ? [collectionTag] : [...new Set(searchParams.getAll("tag"))]),
@@ -157,8 +161,8 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
 
   const setSortBy = (sort: SortOption) => {
     const nextParams = new URLSearchParams(searchParams);
-    // Trending is the default, so it keeps the URL clean.
-    if (sort === "trending") nextParams.delete("sort");
+    // The default keeps the URL clean.
+    if (sort === DEFAULT_SORT) nextParams.delete("sort");
     else nextParams.set("sort", sort);
     nextParams.delete("page");
     setSearchParams(nextParams, { replace: true });
@@ -192,10 +196,11 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
         key={item.type === "image" ? item.data.id : item.data.id}
         item={item}
         onLoginRequired={() => setAuthModalOpen(true)}
-        // Enough to cover the first row on desktop and the first screen on
-        // mobile. One of these is the largest contentful paint, and lazy
-        // loading it was costing seconds. Everything below still lazy loads.
-        priority={index < 4}
+        // The grid fills row by row, so these are the top row: up to six
+        // across on desktop, and the first screen on mobile. One of these is
+        // the largest contentful paint, and lazy loading it was costing
+        // seconds. Everything below still lazy loads.
+        priority={index < 6}
       />
     ));
   };
@@ -219,7 +224,7 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
               <h2 className="font-serif text-lg lg:text-xl text-muted-foreground">Browse by tags</h2>
               {/* Sort buttons - hidden on mobile, shown in hamburger menu */}
               <div className="hidden lg:flex gap-1 xl:gap-2">
-                {(["trending", "newest", "most_copied"] as SortOption[]).map((option) => (
+                {SORT_OPTIONS.map((option) => (
                   <button
                     key={option}
                     onClick={() => setSortBy(option)}
@@ -251,6 +256,20 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
                 <h1 className="font-serif text-xl sm:text-2xl">{text.heading}</h1>
                 <p className="text-sm text-muted-foreground mt-1 sm:mt-2 max-w-2xl">{text.intro}</p>
               </div>
+            ) : searchQuery.trim() ? (
+              // Searching: say so, or the page looks like it ignored the search.
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4 sm:mb-6">
+                <h1 className="font-serif text-xl sm:text-2xl break-words">
+                  Results for “{searchQuery.trim()}”
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  Clear
+                </button>
+              </div>
             ) : (
               <h1 className="font-serif text-xl sm:text-2xl mb-4 sm:mb-6">
                 {sortBy === "trending" && "Trending Prompts"}
@@ -261,7 +280,7 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
 
             {isError && <QueryError resource="prompts" onRetry={() => { void refetch(); }} retrying={isFetching} />}
             {promptsLoading ? (
-              <div className="masonry-grid">
+              <MasonryGrid>
                 {[...Array(8)].map((_, i) => (
                   <div key={i} className="masonry-item">
                     <Skeleton className="aspect-[3/4] rounded-xl" />
@@ -269,7 +288,7 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
                     <Skeleton className="h-3 sm:h-4 mt-1.5 sm:mt-2 w-1/2" />
                   </div>
                 ))}
-              </div>
+              </MasonryGrid>
             ) : isError && !prompts ? null : displayPrompts.length === 0 && page > 1 ? (
               <div className="text-center py-12 sm:py-16 max-w-md mx-auto">
                 <p className="font-serif text-lg sm:text-xl text-muted-foreground">
@@ -330,9 +349,9 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
               )
             ) : (
               <>
-                <div className="masonry-grid">
+                <MasonryGrid>
                   {renderFeed()}
-                </div>
+                </MasonryGrid>
                 {(page > 1 || hasNextPage) && (
                   <FeedPagination
                     page={page}

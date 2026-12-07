@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { Navbar } from "./Navbar";
 
@@ -143,5 +143,69 @@ describe("Navbar Dropdown Menus", () => {
     const supportLink = screen.getByRole("menuitem", { name: /support/i });
     expect(supportLink).toBeDefined();
     expect(supportLink.getAttribute("href")).toBe("mailto:parostudio2026@gmail.com");
+  });
+});
+
+describe("Navbar search box", () => {
+  it("follows the search in the URL when it is cleared from outside the box", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <Navbar onSearch={() => {}} searchQuery="vintage" />
+      </MemoryRouter>
+    );
+    const boxes = () => screen.getAllByPlaceholderText(/search/i) as HTMLInputElement[];
+    expect(boxes().length).toBeGreaterThan(0);
+    expect(boxes().every((box) => box.value === "vintage")).toBe(true);
+
+    rerender(
+      <MemoryRouter>
+        <Navbar onSearch={() => {}} searchQuery="" />
+      </MemoryRouter>
+    );
+    expect(boxes().every((box) => box.value === "")).toBe(true);
+  });
+
+  it("searches on its own once typing pauses, without Enter", () => {
+    vi.useFakeTimers();
+    try {
+      const onSearch = vi.fn();
+      render(
+        <MemoryRouter>
+          <Navbar onSearch={onSearch} searchQuery="" />
+        </MemoryRouter>
+      );
+      const box = screen.getAllByPlaceholderText(/search/i)[0];
+
+      fireEvent.change(box, { target: { value: "vin" } });
+      vi.advanceTimersByTime(200);
+      fireEvent.change(box, { target: { value: "vintage" } });
+      vi.advanceTimersByTime(499);
+      expect(onSearch).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1);
+      expect(onSearch).toHaveBeenCalledExactlyOnceWith("vintage");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes a search from any other page to the feed", () => {
+    function Where() {
+      const location = useLocation();
+      return <output data-testid="where">{location.pathname + location.search}</output>;
+    }
+    render(
+      <MemoryRouter initialEntries={["/prompt/1"]}>
+        <Routes>
+          <Route path="*" element={<><Navbar /><Where /></>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const box = screen.getAllByPlaceholderText(/search/i)[0];
+
+    fireEvent.change(box, { target: { value: "movie poster" } });
+    fireEvent.submit(box.closest("form")!);
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/?q=movie%20poster");
   });
 });
