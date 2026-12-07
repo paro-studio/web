@@ -175,7 +175,15 @@ export function EditPromptModal({
       });
 
       if (error || !updated) {
-        throw new Error(error || "Failed to update prompt");
+        // The new image never made it onto the prompt, so it would only use
+        // up the upload allowance. The old one is still in use.
+        if (imageFile && finalImageUrl !== prompt.image_url) {
+          const { deletePromptImage } = await import('@/services/supabase/storage');
+          await deletePromptImage(finalImageUrl).catch(() => undefined);
+        }
+        // error is Supabase's error object. Wrapping it whole in an Error
+        // showed people "[object Object]".
+        throw new Error(getErrorMessage(error, "Failed to update prompt"));
       }
 
       // The row now points at the replacement. Cleanup must not turn a

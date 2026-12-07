@@ -10,11 +10,11 @@ let mockLoading = false;
 let mockHasNextPage = false;
 let mockTotalRows = 1;
 let requestedPage: number | undefined;
-let requested: { selectedTags?: string[]; aiTool?: string } = {};
+let requested: { selectedTags?: string[]; aiTool?: string; sortBy?: string } = {};
 
 vi.mock("@/hooks/usePrompts", () => ({
   FEED_PAGE_SIZE: 50,
-  usePrompts: (options: { page?: number; selectedTags?: string[]; aiTool?: string }) => {
+  usePrompts: (options: { page?: number; selectedTags?: string[]; aiTool?: string; sortBy?: string }) => {
     requestedPage = options.page;
     requested = options;
     return {
@@ -229,5 +229,45 @@ describe("tag and tool pages", () => {
     renderIndex(["/tags/vintage"], collectionFor("tag", "vintage")!);
 
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
+  });
+});
+
+describe("searching", () => {
+  beforeEach(() => {
+    mockPrompts = [];
+    mockLoading = false;
+  });
+
+  it("says what was searched for, with a way to clear it", () => {
+    renderIndex(["/?q=vintage"]);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Results for “vintage”" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByTestId("url")).toHaveTextContent(/^\/$/);
+  });
+});
+
+describe("sorting", () => {
+  beforeEach(() => {
+    mockPrompts = [];
+    mockLoading = false;
+  });
+
+  it("opens on the newest prompts, with a clean address", () => {
+    renderIndex(["/"]);
+
+    expect(requested.sortBy).toBe("newest");
+    expect(screen.getByRole("heading", { level: 1, name: "Latest Prompts" })).toBeInTheDocument();
+  });
+
+  it("puts Trending in the address, and Newest takes it out again", () => {
+    renderIndex(["/"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Trending" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?sort=trending");
+    expect(requested.sortBy).toBe("trending");
+
+    fireEvent.click(screen.getByRole("button", { name: "Newest" }));
+    expect(screen.getByTestId("url")).toHaveTextContent(/^\/$/);
   });
 });

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Search, X, Sparkles, TrendingUp, Copy, Clock, Users, HelpCircle, Plus, Heart, Bookmark, DollarSign, MessageSquare, FileText, Github, Settings, LogOut } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -79,23 +79,54 @@ interface NavbarProps {
   showFilters?: boolean;
 }
 
+// How long typing has to pause before the feed searches.
+const SEARCH_PAUSE_MS = 500;
+
 export function Navbar({ onSearch, searchQuery = "", sortBy, onSortChange, showFilters = false }: NavbarProps) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [localSearch, setLocalSearch] = useState(searchQuery);
 
+  // The search lives in the URL. When it changes from outside the box, through
+  // Clear filters or the back button, the box follows. It used to keep the
+  // old words, and pressing Enter quietly searched for them again.
+  useEffect(() => {
+    setLocalSearch(searchQuery);
+  }, [searchQuery]);
+
+  // On the feed, search as you type, once typing pauses. Enter was the only
+  // way to search, with no button to say so, so typing seemed to do nothing.
+  // A ref, because the feed hands over a new function on every render, and
+  // restarting the wait each time could hold the search back.
+  const onSearchRef = useRef(onSearch);
+  onSearchRef.current = onSearch;
+  const searchesAsYouType = Boolean(onSearch);
+  useEffect(() => {
+    if (!searchesAsYouType || localSearch === searchQuery) return;
+    const timer = setTimeout(() => onSearchRef.current?.(localSearch), SEARCH_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [localSearch, searchQuery, searchesAsYouType]);
+
+  const navigate = useNavigate();
+
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const { user, profile, signOut } = useAuth();
 
   const sortOptions: { value: SortOption; label: string; icon: typeof TrendingUp }[] = [
-    { value: "trending", label: "Trending", icon: TrendingUp },
     { value: "newest", label: "Newest", icon: Clock },
+    { value: "trending", label: "Trending", icon: TrendingUp },
     { value: "most_copied", label: "Most Copied", icon: Copy },
   ];
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSearch?.(localSearch);
+    if (onSearch) {
+      onSearch(localSearch);
+    } else if (localSearch.trim()) {
+      // Only the feed searches. Everywhere else, Enter used to do nothing at
+      // all, so take the search there.
+      navigate(`/?q=${encodeURIComponent(localSearch.trim())}`);
+    }
     setMobileSearchOpen(false);
   };
 

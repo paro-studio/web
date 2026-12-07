@@ -4,6 +4,7 @@ import { EditPromptModal } from "./EditPromptModal";
 
 const updatePrompt = vi.fn();
 const uploadPromptImage = vi.fn();
+const NEW_IMAGE_URL = "https://storage.test/prompt-images/user-1/abc.png";
 const toast = vi.fn();
 const deletePromptImage = vi.fn();
 const onUpdated = vi.fn();
@@ -72,7 +73,7 @@ describe("EditPromptModal", () => {
     deletePromptImage.mockReset().mockResolvedValue({ error: null });
     updatePrompt.mockResolvedValue({ prompt: { id: "prompt-1" }, error: null });
     uploadPromptImage.mockResolvedValue({
-      url: "https://storage.test/prompt-images/user-1/abc.png",
+      url: NEW_IMAGE_URL,
       error: null,
     });
     // jsdom does not implement object URLs.
@@ -181,14 +182,23 @@ describe("EditPromptModal", () => {
   it.each([
     { prompt: null, error: "Database unavailable" },
     { prompt: null, error: null },
-  ])("keeps the old image when the row is not updated: %j", async result => {
+  ])("keeps the old image, and removes the unused new one, when the row is not updated: %j", async result => {
     updatePrompt.mockResolvedValueOnce(result);
     renderModal();
     chooseImage();
     save();
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Update failed" })));
-    expect(deletePromptImage).not.toHaveBeenCalled();
+    expect(deletePromptImage).toHaveBeenCalledExactlyOnceWith(NEW_IMAGE_URL);
     expect(onUpdated).not.toHaveBeenCalled();
+  });
+
+  it("says what went wrong, not [object Object]", async () => {
+    updatePrompt.mockResolvedValueOnce({ prompt: null, error: { message: "Edit limit reached", code: "P0001" } });
+    renderModal();
+    save();
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Update failed", description: "Edit limit reached" }))
+    );
   });
 
   it.each(["returned", "thrown"])("still completes the edit when cleanup fails (%s)", async failure => {

@@ -1,4 +1,5 @@
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { MasonryGrid } from "@/components/feed/MasonryGrid";
 import { QueryError } from "@/components/QueryError";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -115,13 +116,13 @@ export default function Liked() {
 
           {isError && <QueryError resource="liked prompts" onRetry={() => { void refetch(); }} retrying={isFetching} />}
           {isError && !likedPrompts ? null : isLoading ? (
-            <div className="masonry-grid">
+            <MasonryGrid>
               {[...Array(6)].map((_, i) => (
                 <div key={i} className="masonry-item">
                   <Skeleton className="aspect-[3/4] rounded-xl" />
                 </div>
               ))}
-            </div>
+            </MasonryGrid>
           ) : likedPrompts?.length === 0 ? (
             <div className="text-center py-12">
               <p className="text-muted-foreground mb-4">No liked prompts yet</p>
@@ -130,7 +131,7 @@ export default function Liked() {
               </Link>
             </div>
           ) : (
-            <div className="masonry-grid">
+            <MasonryGrid>
               {likedPrompts?.map((prompt) => (
                 <PromptCard
                   key={prompt.id}
@@ -151,7 +152,7 @@ export default function Liked() {
                   onSaveChange={refetch}
                 />
               ))}
-            </div>
+            </MasonryGrid>
           )}
         </div>
       </main>
