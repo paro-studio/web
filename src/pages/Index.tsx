@@ -15,6 +15,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { FeedItem, toImageFeedItem, injectAdvertisements } from "@/lib/feedTypes";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { usePageMeta } from "@/hooks/usePageMeta";
+import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/pageMeta";
+
+// Sorts, searches, tags and pages are all views of the one feed, so they point
+// search engines at the home page instead of competing with it.
+const HOME_META = { title: SITE_TITLE, description: SITE_DESCRIPTION, canonical: `${SITE_URL}/` };
 
 type SortOption = "trending" | "newest" | "most_copied";
 const SORT_OPTIONS: SortOption[] = ["trending", "newest", "most_copied"];
@@ -41,6 +47,7 @@ export default function Index() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  usePageMeta(HOME_META);
 
   // Someone opened a shared link while signed out and got bounced here. Ask
   // them to sign in, then send them on to the page they actually wanted.
@@ -194,11 +201,11 @@ export default function Index() {
         {/* Main Prompt Feed */}
         <section className="px-4 sm:px-5 lg:px-6 xl:px-8 py-4 sm:py-6 lg:py-8 md:border-t border-border">
           <div className="max-w-[1920px] mx-auto">
-            <h2 className="font-serif text-xl sm:text-2xl mb-4 sm:mb-6">
+            <h1 className="font-serif text-xl sm:text-2xl mb-4 sm:mb-6">
               {sortBy === "trending" && "Trending Prompts"}
               {sortBy === "newest" && "Latest Prompts"}
               {sortBy === "most_copied" && "Most Copied Prompts"}
-            </h2>
+            </h1>
 
             {isError && <QueryError resource="prompts" onRetry={() => { void refetch(); }} retrying={isFetching} />}
             {promptsLoading ? (

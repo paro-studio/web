@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/pageMeta";
-import { usePageMeta } from "./usePageMeta";
+import { usePageMeta, type PageMeta } from "./usePageMeta";
 
 const description = () => document.querySelector('meta[name="description"]')?.getAttribute("content");
 const canonicals = () => document.querySelectorAll('link[rel="canonical"]');
@@ -44,5 +44,19 @@ describe("usePageMeta", () => {
     expect(document.title).toBe("B");
     expect(canonicals()).toHaveLength(1);
     expect(canonicals()[0].getAttribute("href")).toBe("https://www.parostudios.in/prompt/b");
+  });
+
+  it("keeps a missing page out of search, and lets the next page be indexed", () => {
+    const robots = () => document.querySelectorAll('meta[name="robots"]');
+    const { rerender } = renderHook((meta) => usePageMeta(meta), {
+      initialProps: { title: "Page not found | Paro", description: "Gone", noindex: true } as PageMeta,
+    });
+
+    expect(robots()).toHaveLength(1);
+    expect(robots()[0].getAttribute("content")).toBe("noindex");
+
+    rerender({ title: "B", description: "b" });
+
+    expect(robots()).toHaveLength(0);
   });
 });

@@ -24,6 +24,20 @@ export function searchToolName(aiTool: string): string {
   return SEARCH_TOOL_NAMES[aiTool] ?? (aiTool.trim() || "AI");
 }
 
+/** For pages that don't exist, so they never become a search result. */
+export const NOT_FOUND_META = {
+  title: "Page not found | Paro",
+  description: "This page doesn't exist on Paro. It may have been deleted.",
+  noindex: true,
+} as const;
+
+export const TOP_CREATORS_META = {
+  title: "Top AI prompt creators | Paro",
+  description:
+    "The creators behind the most popular AI image prompts on Paro, for Gemini, ChatGPT, Midjourney and more.",
+  canonical: `${SITE_URL}/top-creators`,
+} as const;
+
 export const promptUrl = (id: string) => `${SITE_URL}/prompt/${id}`;
 export const profileUrl = (id: string) => `${SITE_URL}/profile/${id}`;
 

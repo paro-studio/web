@@ -95,13 +95,39 @@ describe("link preview middleware", () => {
     expect(await response.text()).toContain("<h1>Aashu</h1>");
   });
 
-  it("does not query for a malformed id", async () => {
-    expect(carriedOn(await visit("/prompt/not-a-uuid", BOT))).toBe(true);
+  it("tells search engines the page varies by who asks", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify([row])));
+
+    expect((await visit(`/prompt/${ID}`, GOOGLE)).headers.get("vary")).toBe("User-Agent");
+  });
+
+  it("answers a malformed id with a 404, without querying", async () => {
+    const response = await visit("/prompt/not-a-uuid", GOOGLE);
+
+    expect(response.status).toBe(404);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("answers a deleted prompt with a 404 that keeps it out of search", async () => {
+    fetchMock.mockResolvedValue(new Response("[]"));
+
+    const response = await visit(`/prompt/${ID}`, GOOGLE);
+    const html = await response.text();
+
+    expect(response.status).toBe(404);
+    expect(html).toContain('<meta name="robots" content="noindex" />');
+    expect(html).toContain("<title>Page not found | Paro</title>");
+  });
+
+  it("answers a profile that doesn't exist with a 404", async () => {
+    fetchMock.mockResolvedValue(new Response("[]"));
+
+    expect((await visit(`/profile/${ID}`, BOT)).status).toBe(404);
+  });
+
+  // A failed lookup says nothing about whether the page exists, so it must
+  // never become a 404 that drops a real page from search.
   it.each([
-    ["a deleted prompt", () => Promise.resolve(new Response("[]"))],
     ["a database error", () => Promise.resolve(new Response("{}", { status: 500 }))],
     ["a timeout or network failure", () => Promise.reject(new Error("aborted"))],
   ])("falls back to the normal app on %s", async (_name, result) => {

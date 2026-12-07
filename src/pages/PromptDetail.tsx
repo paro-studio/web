@@ -30,7 +30,7 @@ import { recordViewIfEligible } from "@/lib/viewTracking";
 import { isMissingRowError } from "@/lib/errors";
 import { rankRelatedPrompts } from "@/lib/relatedPrompts";
 import { usePageMeta } from "@/hooks/usePageMeta";
-import { promptPageDescription, promptPageTitle, promptUrl } from "@/lib/pageMeta";
+import { NOT_FOUND_META, promptPageDescription, promptPageTitle, promptUrl } from "@/lib/pageMeta";
 
 type PromptDetailData = PromptWithDetails & { userRating?: number | null };
 
@@ -164,7 +164,11 @@ export default function PromptDetail() {
           }),
           canonical: promptUrl(prompt.id),
         }
-      : null
+      : // null means the prompt doesn't exist. A failed load stays undefined,
+        // so a brief outage never tells Google to drop a real page.
+        prompt === null
+        ? NOT_FOUND_META
+        : null
   );
 
   const likeMutation = useSocialMutation("like", user?.id, id);
