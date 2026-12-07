@@ -19,7 +19,6 @@ describe("sitemapEntries", () => {
     expect(sitemapEntries(prompts)).toEqual([
       { loc: "https://www.parostudios.in/", lastmod: "2026-11-20" },
       { loc: "https://www.parostudios.in/top-creators", lastmod: undefined },
-      { loc: "https://www.parostudios.in/originals", lastmod: undefined },
       { loc: `https://www.parostudios.in/profile/${A}`, lastmod: "2026-11-20" },
       { loc: `https://www.parostudios.in/profile/${B}`, lastmod: "2026-11-10" },
       { loc: `https://www.parostudios.in/prompt/${P1}`, lastmod: "2026-11-20" },
@@ -29,7 +28,7 @@ describe("sitemapEntries", () => {
   });
 
   it("still lists the main pages with no prompts", () => {
-    expect(sitemapEntries([])).toHaveLength(3);
+    expect(sitemapEntries([])).toHaveLength(2);
   });
 });
 

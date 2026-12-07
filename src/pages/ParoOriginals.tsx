@@ -1,8 +1,12 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Sparkles } from "lucide-react";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 export default function ParoOriginals() {
+  // Coming soon, so nothing here is worth a search result yet.
+  usePageMeta({ title: "Paro Originals | Paro", description: "Coming soon to Paro.", noindex: true });
+
   return (
     <div className="min-h-screen min-h-[100dvh] bg-background flex flex-col">
       <Navbar />

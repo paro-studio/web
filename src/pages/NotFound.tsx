@@ -1,9 +1,12 @@
 import { useLocation, Link } from "react-router-dom";
 import { useEffect } from "react";
 import { Home } from "lucide-react";
+import { usePageMeta } from "@/hooks/usePageMeta";
+import { NOT_FOUND_META } from "@/lib/pageMeta";
 
 const NotFound = () => {
   const location = useLocation();
+  usePageMeta(NOT_FOUND_META);
 
   useEffect(() => {
     console.error("404 Error: User attempted to access non-existent route:", location.pathname);

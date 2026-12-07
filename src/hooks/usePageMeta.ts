@@ -5,6 +5,8 @@ export interface PageMeta {
   title: string;
   description: string;
   canonical?: string;
+  /** Keeps the page out of search results, for missing and placeholder pages. */
+  noindex?: boolean;
 }
 
 /**
@@ -16,6 +18,7 @@ export function usePageMeta(meta: PageMeta | null) {
   const title = meta?.title;
   const description = meta?.description;
   const canonical = meta?.canonical;
+  const noindex = meta?.noindex ?? false;
 
   useEffect(() => {
     if (!title) return;
@@ -32,10 +35,19 @@ export function usePageMeta(meta: PageMeta | null) {
       document.head.appendChild(link);
     }
 
+    let robots: HTMLMetaElement | null = null;
+    if (noindex) {
+      robots = document.createElement("meta");
+      robots.name = "robots";
+      robots.content = "noindex";
+      document.head.appendChild(robots);
+    }
+
     return () => {
       document.title = SITE_TITLE;
       descriptionTag?.setAttribute("content", SITE_DESCRIPTION);
       link?.remove();
+      robots?.remove();
     };
-  }, [title, description, canonical]);
+  }, [title, description, canonical, noindex]);
 }

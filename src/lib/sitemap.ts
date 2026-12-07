@@ -19,8 +19,8 @@ export interface SitemapEntry {
   lastmod?: string;
 }
 
-// Public pages worth a search result. Sign in only pages are left out.
-const STATIC_PATHS = ["/", "/top-creators", "/originals"];
+// Public pages worth a search result. Sign in only and coming soon pages are left out.
+const STATIC_PATHS = ["/", "/top-creators"];
 
 // Supabase returns at most 1000 rows a request.
 const PAGE_SIZE = 1000;

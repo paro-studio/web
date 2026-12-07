@@ -10,6 +10,7 @@
  */
 
 import {
+  NOT_FOUND_META,
   SITE_URL,
   profilePageDescription,
   profilePageTitle,
@@ -92,12 +93,16 @@ export function supabaseEnv(env: Record<string, string | undefined>): SupabaseEn
   return url && anonKey ? { url, anonKey } : null;
 }
 
+/**
+ * The first row, or null when there is none. Throws when the lookup fails, so
+ * callers can tell a page that doesn't exist from one that couldn't be checked.
+ */
 async function firstRow<T>(env: SupabaseEnv, query: string, signal?: AbortSignal): Promise<T | null> {
   const response = await fetch(`${env.url}/rest/v1/${query}`, {
     headers: { apikey: env.anonKey, Authorization: `Bearer ${env.anonKey}` },
     signal,
   });
-  if (!response.ok) return null;
+  if (!response.ok) throw new Error(`Lookup failed with ${response.status}`);
   const rows = (await response.json()) as T[];
   return rows[0] ?? null;
 }
@@ -319,6 +324,27 @@ ${size}
 </head>
 <body>
 ${body ?? `<h1>${e(tags.title)}</h1><p>${e(tags.description)}</p><a href="${e(tags.url)}">Open on Paro</a>`}
+</body>
+</html>`;
+}
+
+/** For a prompt or profile that doesn't exist, sent with a 404. */
+export function notFoundHtml(): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="robots" content="noindex" />
+<title>${e(NOT_FOUND_META.title)}</title>
+<meta name="description" content="${e(NOT_FOUND_META.description)}" />
+</head>
+<body>
+${siteHeader}
+<main>
+<h1>Page not found</h1>
+<p>${e(NOT_FOUND_META.description)}</p>
+<p><a href="${SITE_URL}/">Browse prompts on Paro</a></p>
+</main>
 </body>
 </html>`;
 }

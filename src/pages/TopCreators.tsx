@@ -7,10 +7,13 @@ import { Footer } from "@/components/layout/Footer";
 import { CreatorCard } from "@/components/prompts/CreatorCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTopCreators } from "@/hooks/usePrompts";
+import { usePageMeta } from "@/hooks/usePageMeta";
+import { TOP_CREATORS_META } from "@/lib/pageMeta";
 
 export default function TopCreators() {
   // Fetch top creators using hook
   const { data: topCreators, isLoading, isError, isFetching, refetch } = useTopCreators(20);
+  usePageMeta(TOP_CREATORS_META);
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-background flex flex-col">

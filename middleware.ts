@@ -5,6 +5,7 @@ import {
   fetchPromptPreview,
   isCrawler,
   isUuid,
+  notFoundHtml,
   previewHtml,
   profileBody,
   profileTags,
@@ -18,6 +19,13 @@ export const config = { matcher: ["/prompt/:id", "/profile/:id"] };
 // A page that arrives late is useless, and the app's generic tags are fine.
 const LOOKUP_TIMEOUT_MS = 1500;
 
+// Bots get different HTML from people at the same address.
+const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=0, must-revalidate", Vary: "User-Agent" };
+
+// A 404 tells search engines to drop the address. Without it a deleted prompt
+// stayed a "page found" that showed the app's generic home page.
+const notFound = () => new Response(notFoundHtml(), { status: 404, headers });
+
 /**
  * Gives link preview bots and search engines a page with the right title,
  * image and text. Everyone else, and every failure, carries on to the normal
@@ -28,27 +36,28 @@ export default async function middleware(request: Request): Promise<Response> {
 
   const [, section, id] = new URL(request.url).pathname.split("/");
   const env = supabaseEnv(process.env);
-  if (!env || !isUuid(id)) return next();
+  if (!env) return next();
+  if (!isUuid(id)) return notFound();
 
   try {
     const signal = AbortSignal.timeout(LOOKUP_TIMEOUT_MS);
-    let html: string | null = null;
+    let html: string;
     if (section === "prompt") {
       const prompt = await fetchPromptPreview(env, id, signal);
-      if (prompt) html = previewHtml(promptTags(prompt), promptBody(prompt));
+      if (!prompt) return notFound();
+      html = previewHtml(promptTags(prompt), promptBody(prompt));
     } else {
       const [profile, prompts] = await Promise.all([
         fetchProfilePreview(env, id, signal),
         fetchProfilePrompts(env, id, signal),
       ]);
-      if (profile) html = previewHtml(profileTags(profile), profileBody(profile, prompts));
+      if (!profile) return notFound();
+      html = previewHtml(profileTags(profile), profileBody(profile, prompts));
     }
-    if (!html) return next();
 
-    return new Response(html, {
-      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=0, must-revalidate" },
-    });
+    return new Response(html, { headers });
   } catch {
+    // The lookup failed, so whether the page exists is unknown. Never a 404 here.
     return next();
   }
 }
