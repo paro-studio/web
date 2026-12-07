@@ -122,6 +122,9 @@ jobs:
       - name: Assert only creators can post, and revoked creators keep their prompts
         run: psql -v ON_ERROR_STOP=1 -f supabase/ci/assert_creator_only_posting.sql
 
+      - name: Assert small copies of prompt images can't be swapped or overused
+        run: psql -v ON_ERROR_STOP=1 -f supabase/ci/assert_prompt_thumbnails.sql
+
   # A workflow with a syntax or expression error does not fail, it just never
   # runs. This catches that, plus shell mistakes inside run steps.
   actionlint:

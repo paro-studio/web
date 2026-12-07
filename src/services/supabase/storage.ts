@@ -6,6 +6,7 @@
 import { supabase } from './client';
 import { getErrorMessage } from "@/lib/errors";
 import { resizeImage } from "@/lib/imageResize";
+import { promptThumbPath } from "@/lib/promptThumb";
 
 const AVATAR_BUCKET = 'avatars';
 const BANNER_BUCKET = 'banners';
@@ -38,6 +39,9 @@ const EXT_FOR_TYPE: Record<string, string> = {
 const AVATAR_BOUNDS = { maxWidth: 512, maxHeight: 512 };
 const BANNER_BOUNDS = { maxWidth: 1600, maxHeight: 1600 };
 const PROMPT_BOUNDS = { maxWidth: 2048, maxHeight: 2048, quality: 0.9 };
+// Cards are about 300px wide, so 640 stays sharp on a 2x screen. Height is
+// loose so tall images keep their shape.
+const THUMB_BOUNDS = { maxWidth: 640, maxHeight: 1600, quality: 0.8 };
 
 interface UploadResult {
   url: string | null;
@@ -261,6 +265,19 @@ export async function uploadPromptImage(userId: string, file: File): Promise<Upl
       };
     }
 
+    // The small copy for cards. Best effort: without it a card shows the
+    // full image, so a failure here never stops the post. It has to go up
+    // now, before the image is on a prompt, or storage refuses it.
+    try {
+      const thumb = await resizeImage(resized, THUMB_BOUNDS);
+      const { error: thumbError } = await supabase.storage
+        .from(PROMPT_BUCKET)
+        .upload(`${userId}/${uuid}.thumb.jpg`, thumb, { upsert: false, contentType: thumb.type });
+      if (thumbError) console.error('Prompt image small copy upload failed:', thumbError);
+    } catch (thumbError) {
+      console.error('Prompt image small copy failed:', thumbError);
+    }
+
     // Get public URL
     const { data: { publicUrl } } = supabase.storage
       .from(PROMPT_BUCKET)
@@ -294,12 +311,13 @@ export async function deletePromptImage(imageUrl: string): Promise<{ error: stri
       return { error: 'Invalid image URL format' };
     }
     
-    const filePath = urlParts[1];
-    
-    
+    const filePath = urlParts[1].split('?')[0];
+    const thumbPath = promptThumbPath(filePath);
+
+    // The small copy goes with it. Removing one that isn't there is fine.
     const { data, error } = await supabase.storage
       .from(PROMPT_BUCKET)
-      .remove([filePath]);
+      .remove(thumbPath ? [filePath, thumbPath] : [filePath]);
 
     if (error) {
       console.error('❌ Failed to delete prompt image:', error);
