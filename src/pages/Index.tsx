@@ -30,7 +30,10 @@ import {
 const HOME_META = { title: SITE_TITLE, description: SITE_DESCRIPTION, canonical: `${SITE_URL}/` };
 
 type SortOption = "trending" | "newest" | "most_copied";
-const SORT_OPTIONS: SortOption[] = ["trending", "newest", "most_copied"];
+// Newest first, and the default: the feed opens on what was just posted, the
+// same as the app. Trending ranked the same prompts on top for weeks.
+const SORT_OPTIONS: SortOption[] = ["newest", "trending", "most_copied"];
+const DEFAULT_SORT: SortOption = "newest";
 
 /**
  * The feed. With a collection it is a tag or tool page (/tags/vintage,
@@ -48,7 +51,7 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
   const sortParam = searchParams.get("sort");
   const sortBy: SortOption = SORT_OPTIONS.includes(sortParam as SortOption)
     ? (sortParam as SortOption)
-    : "trending";
+    : DEFAULT_SORT;
   const collectionTag = collection?.kind === "tag" ? collection.tag : null;
   const selectedTags = useMemo(
     () => (collectionTag ? [collectionTag] : [...new Set(searchParams.getAll("tag"))]),
@@ -157,8 +160,8 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
 
   const setSortBy = (sort: SortOption) => {
     const nextParams = new URLSearchParams(searchParams);
-    // Trending is the default, so it keeps the URL clean.
-    if (sort === "trending") nextParams.delete("sort");
+    // The default keeps the URL clean.
+    if (sort === DEFAULT_SORT) nextParams.delete("sort");
     else nextParams.set("sort", sort);
     nextParams.delete("page");
     setSearchParams(nextParams, { replace: true });
@@ -219,7 +222,7 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
               <h2 className="font-serif text-lg lg:text-xl text-muted-foreground">Browse by tags</h2>
               {/* Sort buttons - hidden on mobile, shown in hamburger menu */}
               <div className="hidden lg:flex gap-1 xl:gap-2">
-                {(["trending", "newest", "most_copied"] as SortOption[]).map((option) => (
+                {SORT_OPTIONS.map((option) => (
                   <button
                     key={option}
                     onClick={() => setSortBy(option)}

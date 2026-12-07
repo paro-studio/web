@@ -113,8 +113,8 @@ export function Navbar({ onSearch, searchQuery = "", sortBy, onSortChange, showF
   const { user, profile, signOut } = useAuth();
 
   const sortOptions: { value: SortOption; label: string; icon: typeof TrendingUp }[] = [
-    { value: "trending", label: "Trending", icon: TrendingUp },
     { value: "newest", label: "Newest", icon: Clock },
+    { value: "trending", label: "Trending", icon: TrendingUp },
     { value: "most_copied", label: "Most Copied", icon: Copy },
   ];
 
