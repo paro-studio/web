@@ -1,4 +1,5 @@
 import { useSocialMutation } from "@/hooks/useSocialMutation";
+import { CardImage } from "@/components/prompts/CardImage";
 import { RatingInvitation } from "@/components/prompts/RatingInvitation";
 import { useCopyRatingInvitation } from "@/hooks/useCopyRatingInvitation";
 
@@ -451,8 +452,9 @@ export default function PromptDetail() {
             <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 lg:gap-8 items-start">
               {/* Image - constrained height with responsive sizing */}
               <div className="w-full lg:w-2/5 flex items-start justify-center">
-                <img
-                  src={prompt.imageUrl}
+                <CardImage
+                  full
+                  imageUrl={prompt.imageUrl}
                   alt={prompt.title}
                   className="max-h-[40vh] sm:max-h-[35vh] lg:max-h-[50vh] w-auto max-w-full object-contain rounded-xl shadow-card"
                   loading="lazy"
