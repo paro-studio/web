@@ -32,16 +32,13 @@ export default function CompleteProfile() {
     }
   }, [user, needsProfileCompletion, navigate, returnTo]);
 
-  // Prefill display name from user metadata (Google OAuth)
+  // Prefill the name Google gave us. The profile row is created with it on
+  // first sign in. The auth user here carries only an id and email, so
+  // reading the Google details from it always came back empty.
+  const googleName = profile?.display_name ?? "";
   useEffect(() => {
-    if (user && !displayName) {
-      // @ts-expect-error - user_metadata is available from Supabase auth
-      const fullName = user.user_metadata?.full_name || user.user_metadata?.name || "";
-      if (fullName) {
-        setDisplayName(fullName);
-      }
-    }
-  }, [user]);
+    if (googleName) setDisplayName((current) => current || googleName);
+  }, [googleName]);
 
   const validateUsername = (value: string): boolean => {
     setUsernameError("");

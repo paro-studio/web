@@ -251,6 +251,20 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
                 <h1 className="font-serif text-xl sm:text-2xl">{text.heading}</h1>
                 <p className="text-sm text-muted-foreground mt-1 sm:mt-2 max-w-2xl">{text.intro}</p>
               </div>
+            ) : searchQuery.trim() ? (
+              // Searching: say so, or the page looks like it ignored the search.
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4 sm:mb-6">
+                <h1 className="font-serif text-xl sm:text-2xl break-words">
+                  Results for “{searchQuery.trim()}”
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  Clear
+                </button>
+              </div>
             ) : (
               <h1 className="font-serif text-xl sm:text-2xl mb-4 sm:mb-6">
                 {sortBy === "trending" && "Trending Prompts"}

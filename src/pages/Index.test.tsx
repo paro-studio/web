@@ -231,3 +231,18 @@ describe("tag and tool pages", () => {
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
   });
 });
+
+describe("searching", () => {
+  beforeEach(() => {
+    mockPrompts = [];
+    mockLoading = false;
+  });
+
+  it("says what was searched for, with a way to clear it", () => {
+    renderIndex(["/?q=vintage"]);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Results for “vintage”" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByTestId("url")).toHaveTextContent(/^\/$/);
+  });
+});
