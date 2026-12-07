@@ -20,6 +20,17 @@ import {
   promptUrl,
   searchToolName,
 } from "./pageMeta.js";
+import {
+  MIN_COLLECTION_PROMPTS,
+  collectionText,
+  collectionUrl,
+  hasTagPage,
+  tagPath,
+  toolByName,
+  toolPath,
+} from "./collections.js";
+import type { Collection } from "./collections.js";
+import { rankRelatedPrompts } from "./relatedPrompts.js";
 
 export { SITE_URL };
 export const GENERIC_IMAGE = `${SITE_URL}/og-image.png`;
@@ -190,6 +201,109 @@ export async function fetchProfilePrompts(
   }
 }
 
+const RELATED_LIMIT = 6;
+// The same pool the prompt page ranks from (PromptDetail.tsx).
+const RELATED_POOL = 200;
+
+/**
+ * The prompts closest to this one, for "More like this". Best effort: [] on
+ * any failure, since the page is fine without them.
+ */
+export async function fetchRelatedPrompts(
+  env: SupabaseEnv,
+  prompt: { id: string; tags: string[] },
+  signal?: AbortSignal
+): Promise<ProfilePromptLink[]> {
+  try {
+    const response = await fetch(
+      `${env.url}/rest/v1/prompts?select=id,title,tags,created_at&order=created_at.desc&limit=${RELATED_POOL}`,
+      { headers: { apikey: env.anonKey, Authorization: `Bearer ${env.anonKey}` }, signal }
+    );
+    if (!response.ok) return [];
+    const rows: unknown = await response.json();
+    if (!Array.isArray(rows)) return [];
+    const candidates = rows
+      .filter((row) => isUuid(row?.id) && typeof row?.title === "string")
+      .map((row) => ({
+        id: row.id as string,
+        title: row.title as string,
+        tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],
+        createdAt: typeof row.created_at === "string" ? row.created_at : undefined,
+      }));
+    return rankRelatedPrompts(prompt, candidates, RELATED_LIMIT).map(({ id, title }) => ({ id, title }));
+  } catch {
+    return [];
+  }
+}
+
+export interface CollectionPrompt {
+  id: string;
+  title: string;
+  imageUrl: string;
+}
+
+// Enough to list a whole tag at Paro's size, and a fair sample past it.
+const COLLECTION_LIMIT = 100;
+
+/** The newest prompts with this tag or tool. Throws when the lookup fails. */
+export async function fetchCollectionPrompts(
+  env: SupabaseEnv,
+  collection: Collection,
+  signal?: AbortSignal
+): Promise<CollectionPrompt[]> {
+  // Page tags are letters, digits and spaces only (hasTagPage), so quoting
+  // them is all the array syntax needs.
+  const filter =
+    collection.kind === "tag"
+      ? `tags=cs.${encodeURIComponent(`{"${collection.tag}"}`)}`
+      : `ai_tool=eq.${encodeURIComponent(collection.aiTool)}`;
+  const response = await fetch(
+    `${env.url}/rest/v1/prompts?select=id,title,image_url&${filter}&order=created_at.desc&limit=${COLLECTION_LIMIT}`,
+    { headers: { apikey: env.anonKey, Authorization: `Bearer ${env.anonKey}` }, signal }
+  );
+  if (!response.ok) throw new Error(`Lookup failed with ${response.status}`);
+  const rows: unknown = await response.json();
+  if (!Array.isArray(rows)) throw new Error("Unexpected response");
+  return rows
+    .filter((row) => isUuid(row?.id) && typeof row?.title === "string" && typeof row?.image_url === "string")
+    .map((row) => ({ id: row.id, title: row.title, imageUrl: row.image_url }));
+}
+
+export function collectionTags(collection: Collection, promptCount: number): PreviewTags {
+  const text = collectionText(collection);
+  return {
+    title: text.heading,
+    description: text.description,
+    pageTitle: text.title,
+    url: collectionUrl(collection),
+    image: GENERIC_IMAGE,
+    imageAlt: "Paro Studio — create and share AI prompts",
+    imageWidth: 1200,
+    imageHeight: 630,
+    noindex: promptCount < MIN_COLLECTION_PROMPTS,
+  };
+}
+
+/** A tag or tool page: what it is, then every prompt in it, linked. */
+export function collectionBody(collection: Collection, prompts: CollectionPrompt[]): string {
+  const text = collectionText(collection);
+  const items = prompts
+    .map(
+      (p) =>
+        `<li><a href="${e(promptUrl(p.id))}"><img src="${e(p.imageUrl)}" alt="${e(p.title)}" loading="lazy" />${e(p.title)}</a></li>`
+    )
+    .join("\n");
+
+  return `${siteHeader}
+<main>
+<h1>${e(text.heading)}</h1>
+<p>${e(text.intro)}</p>
+<ul>
+${items}
+</ul>
+</main>`;
+}
+
 /** Older rows can point at images elsewhere. Only ours get fetched. */
 export function isOwnImage(env: SupabaseEnv, imageUrl: string): boolean {
   return imageUrl.startsWith(`${env.url}/storage/v1/object/public/prompt-images/`);
@@ -207,6 +321,8 @@ export interface PreviewTags {
   imageAlt: string;
   imageWidth?: number;
   imageHeight?: number;
+  /** Keeps a page that exists, but is too thin, out of search results. */
+  noindex?: boolean;
 }
 
 export function promptTags(prompt: PromptPreview): PreviewTags {
@@ -251,22 +367,34 @@ const siteHeader = `<header><a href="${SITE_URL}/">Paro Studio</a></header>`;
  * What a prompt's page shows: the image, title, tool, creator and tags. Never
  * the prompt text, which is not on the page for visitors either.
  */
-export function promptBody(prompt: PromptPreview): string {
+export function promptBody(prompt: PromptPreview, related: ProfilePromptLink[] = []): string {
   const tool = searchToolName(prompt.aiTool);
+  const toolPage = toolByName(prompt.aiTool);
+  const toolLink = toolPage ? `<a href="${e(SITE_URL + toolPath(toolPage))}">${e(tool)}</a>` : e(tool);
   const creator = prompt.creatorId
     ? `<a href="${e(profileUrl(prompt.creatorId))}">${e(prompt.creatorName)}</a>`
     : e(prompt.creatorName);
-  const tags = prompt.tags.length ? `<p>Tags: ${e(prompt.tags.join(", "))}</p>` : "";
+  const tagLinks = prompt.tags.map((tag) =>
+    hasTagPage(tag) ? `<a href="${e(SITE_URL + tagPath(tag))}">${e(tag)}</a>` : e(tag)
+  );
+  const tags = tagLinks.length ? `<p>Tags: ${tagLinks.join(", ")}</p>` : "";
+  const more = related.length
+    ? `<h2>More like this</h2>
+<ul>
+${related.map((p) => `<li><a href="${e(promptUrl(p.id))}">${e(p.title)}</a></li>`).join("\n")}
+</ul>`
+    : "";
 
   return `${siteHeader}
 <main>
 <h1>${e(prompt.title)}</h1>
 <img src="${e(prompt.imageUrl)}" alt="${e(`${prompt.title}, an AI image made with ${tool}`)}" />
 <p>${e(promptPageDescription(prompt))}</p>
-<p>AI tool: ${e(tool)}</p>
+<p>AI tool: ${toolLink}</p>
 <p>Shared by ${creator}</p>
 ${tags}
 <p><a href="${e(promptUrl(prompt.id))}">Copy this prompt on Paro</a></p>
+${more}
 </main>`;
 }
 
@@ -305,7 +433,7 @@ export function previewHtml(tags: PreviewTags, body?: string): string {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${e(tags.pageTitle ?? tags.title)}</title>
+${tags.noindex ? '<meta name="robots" content="noindex" />\n' : ""}<title>${e(tags.pageTitle ?? tags.title)}</title>
 <meta name="description" content="${e(tags.pageDescription ?? tags.description)}" />
 <link rel="canonical" href="${e(tags.url)}" />
 <meta property="og:type" content="website" />

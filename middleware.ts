@@ -1,8 +1,13 @@
 import { next } from "@vercel/functions";
+import { collectionFor } from "./src/lib/collections.js";
 import {
+  collectionBody,
+  collectionTags,
+  fetchCollectionPrompts,
   fetchProfilePreview,
   fetchProfilePrompts,
   fetchPromptPreview,
+  fetchRelatedPrompts,
   isCrawler,
   isUuid,
   notFoundHtml,
@@ -14,7 +19,7 @@ import {
   supabaseEnv,
 } from "./src/lib/linkPreview.js";
 
-export const config = { matcher: ["/prompt/:id", "/profile/:id"] };
+export const config = { matcher: ["/prompt/:id", "/profile/:id", "/tags/:slug", "/tools/:slug"] };
 
 // A page that arrives late is useless, and the app's generic tags are fine.
 const LOOKUP_TIMEOUT_MS = 1500;
@@ -37,6 +42,21 @@ export default async function middleware(request: Request): Promise<Response> {
   const [, section, id] = new URL(request.url).pathname.split("/");
   const env = supabaseEnv(process.env);
   if (!env) return next();
+
+  if (section === "tags" || section === "tools") {
+    const collection = collectionFor(section === "tags" ? "tag" : "tool", id);
+    if (!collection) return notFound();
+    try {
+      const prompts = await fetchCollectionPrompts(env, collection, AbortSignal.timeout(LOOKUP_TIMEOUT_MS));
+      if (prompts.length === 0) return notFound();
+      return new Response(previewHtml(collectionTags(collection, prompts.length), collectionBody(collection, prompts)), {
+        headers,
+      });
+    } catch {
+      return next();
+    }
+  }
+
   if (!isUuid(id)) return notFound();
 
   try {
@@ -45,7 +65,8 @@ export default async function middleware(request: Request): Promise<Response> {
     if (section === "prompt") {
       const prompt = await fetchPromptPreview(env, id, signal);
       if (!prompt) return notFound();
-      html = previewHtml(promptTags(prompt), promptBody(prompt));
+      const related = await fetchRelatedPrompts(env, prompt, signal);
+      html = previewHtml(promptTags(prompt), promptBody(prompt, related));
     } else {
       const [profile, prompts] = await Promise.all([
         fetchProfilePreview(env, id, signal),

@@ -282,6 +282,8 @@ export async function getPromptText(id: string): Promise<{ text: string | null; 
 export interface SearchPromptsOptions {
   query?: string;
   tags?: string[];
+  /** Exactly as stored in prompts.ai_tool. */
+  aiTool?: string;
   limit?: number;
 }
 
@@ -292,7 +294,7 @@ export interface SearchPromptsOptions {
 export async function searchPrompts(
   options: SearchPromptsOptions = {}
 ): Promise<{ prompts: NormalizedPrompt[]; error: PostgrestError | null }> {
-  const { query, tags, limit = 50 } = options;
+  const { query, tags, aiTool, limit = 50 } = options;
 
   let queryBuilder = supabase
     .from('prompts')
@@ -319,6 +321,10 @@ export async function searchPrompts(
 
   if (tags && tags.length > 0) {
     queryBuilder = queryBuilder.overlaps('tags', tags);
+  }
+
+  if (aiTool) {
+    queryBuilder = queryBuilder.eq('ai_tool', aiTool);
   }
 
   const { data, error } = await queryBuilder

@@ -3,7 +3,7 @@ import { Suspense, lazy } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useParams } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Loader2 } from "lucide-react";
 import { AuthProvider } from "@/hooks/useAuth";
@@ -13,6 +13,7 @@ import { ScrollManager } from "@/components/routing/ScrollManager";
 // The feed is what most visits land on, so it ships in the main bundle. Paying
 // an extra round trip to fetch it as a chunk would slow down the common case.
 import Index from "./pages/Index";
+import { collectionFor } from "@/lib/collections";
 
 // Everything else is split out. Importing all of these eagerly put the whole
 // app in one 907kB bundle, so opening the feed also downloaded Upload,
@@ -53,6 +54,15 @@ const queryClient = new QueryClient({
 
 // Shown only while a route chunk downloads, which is brief. Each page renders
 // its own skeleton once it is loaded, so this stays deliberately plain.
+// /tags/:slug and /tools/:slug are the feed held to one tag or tool. An
+// address no tag or tool page could have is a 404, not an empty feed.
+const CollectionRoute = ({ kind }: { kind: "tag" | "tool" }) => {
+  const { slug } = useParams();
+  const collection = collectionFor(kind, slug);
+  if (!collection) return <NotFound />;
+  return <Index key={`${kind}/${collection.slug}`} collection={collection} />;
+};
+
 const RouteFallback = () => (
   <div className="flex min-h-screen items-center justify-center">
     <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -91,6 +101,8 @@ const App = () => (
 
                 {/* Nothing here needs an account, so a footer link shouldn't ask for one. */}
                 <Route path="/top-creators" element={<TopCreators />} />
+                <Route path="/tags/:slug" element={<CollectionRoute kind="tag" />} />
+                <Route path="/tools/:slug" element={<CollectionRoute kind="tool" />} />
                 <Route path="/originals" element={<ParoOriginals />} />
                 <Route path="/earn" element={<EarnWithParo />} />
 

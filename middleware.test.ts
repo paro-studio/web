@@ -136,6 +136,44 @@ describe("link preview middleware", () => {
     expect(carriedOn(await visit(`/prompt/${ID}`, BOT))).toBe(true);
   });
 
+  it("answers a bot on a tag page with every prompt in it", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify(Array.from({ length: 5 }, () => ({ id: ID, title: "Stitched", image_url: row.image_url }))))
+    );
+
+    const response = await visit("/tags/movie-poster", GOOGLE);
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain("<h1>Movie poster AI image prompts</h1>");
+    expect(html).toContain(`<a href="https://www.parostudios.in/prompt/${ID}">`);
+    expect(html).not.toContain("noindex");
+    expect(decodeURIComponent(String(fetchMock.mock.calls[0][0]))).toContain('tags=cs.{"movie poster"}');
+  });
+
+  it("keeps a tag page with only a few prompts out of search", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify([{ id: ID, title: "Stitched", image_url: row.image_url }])));
+
+    const html = await (await visit("/tools/gemini", GOOGLE)).text();
+
+    expect(html).toContain('<meta name="robots" content="noindex" />');
+    expect(decodeURIComponent(String(fetchMock.mock.calls[0][0]))).toContain("ai_tool=eq.NANO BANANA (Gemini)");
+  });
+
+  it("answers an empty tag, or a tool Paro doesn't have, with a 404", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(new Response("[]")));
+
+    expect((await visit("/tags/nothing-here", GOOGLE)).status).toBe(404);
+    expect((await visit("/tools/dall-e", GOOGLE)).status).toBe(404);
+    expect((await visit("/tags/sci%2Dfi", GOOGLE)).status).toBe(404);
+  });
+
+  it("falls back to the app when a tag page can't be looked up", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 500 }));
+
+    expect(carriedOn(await visit("/tags/vintage", GOOGLE))).toBe(true);
+  });
+
   it("falls back when Supabase isn't configured", async () => {
     vi.stubEnv("VITE_SUPABASE_URL", "");
 

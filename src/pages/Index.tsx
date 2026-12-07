@@ -17,6 +17,13 @@ import { FeedItem, toImageFeedItem, injectAdvertisements } from "@/lib/feedTypes
 import { AuthModal } from "@/components/auth/AuthModal";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/pageMeta";
+import {
+  MIN_COLLECTION_PROMPTS,
+  collectionText,
+  collectionUrl,
+  tagPath,
+  type Collection,
+} from "@/lib/collections";
 
 // Sorts, searches, tags and pages are all views of the one feed, so they point
 // search engines at the home page instead of competing with it.
@@ -25,7 +32,12 @@ const HOME_META = { title: SITE_TITLE, description: SITE_DESCRIPTION, canonical:
 type SortOption = "trending" | "newest" | "most_copied";
 const SORT_OPTIONS: SortOption[] = ["trending", "newest", "most_copied"];
 
-export default function Index() {
+/**
+ * The feed. With a collection it is a tag or tool page (/tags/vintage,
+ * /tools/gemini): the same feed, held to that tag or tool, with its own
+ * heading and an address search engines can list.
+ */
+export default function Index({ collection }: { collection?: Collection } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Search and sort live in the URL alongside tags. As component state they
@@ -37,17 +49,19 @@ export default function Index() {
   const sortBy: SortOption = SORT_OPTIONS.includes(sortParam as SortOption)
     ? (sortParam as SortOption)
     : "trending";
+  const collectionTag = collection?.kind === "tag" ? collection.tag : null;
   const selectedTags = useMemo(
-    () => [...new Set(searchParams.getAll("tag"))],
-    [searchParams]
+    () => (collectionTag ? [collectionTag] : [...new Set(searchParams.getAll("tag"))]),
+    [collectionTag, searchParams]
   );
+  const aiTool = collection?.kind === "tool" ? collection.aiTool : undefined;
+  const text = collection ? collectionText(collection) : null;
   // In the URL for the same reason, and so browser back steps through pages.
   const pageParam = Number(searchParams.get("page"));
   const page = Number.isInteger(pageParam) && pageParam > 1 ? pageParam : 1;
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  usePageMeta(HOME_META);
 
   // Someone opened a shared link while signed out and got bounced here. Ask
   // them to sign in, then send them on to the page they actually wanted.
@@ -70,9 +84,29 @@ export default function Index() {
   const { data: prompts, isLoading: promptsLoading, isError, isFetching, refetch, hasNextPage, totalRows } = usePrompts({
     selectedTags,
     searchQuery,
+    aiTool,
     sortBy,
     page,
   });
+
+  const thin = !promptsLoading && !isError && (totalRows ?? 0) < MIN_COLLECTION_PROMPTS;
+  usePageMeta(
+    collection && text
+      ? {
+          title: text.title,
+          description: text.description,
+          canonical: collectionUrl(collection),
+          // Too few prompts to be worth a search result, though still a page.
+          noindex: thin,
+        }
+      : HOME_META
+  );
+
+  // Moves between tag pages and back to the feed, keeping the sort.
+  const goToCollectionOrFeed = (path: string) => {
+    const sort = searchParams.get("sort");
+    navigate(sort ? `${path}?sort=${sort}` : path);
+  };
 
   // Always use fixed predefined tags - never changes based on user uploads
   const displayTags = [...STANDARD_TAGS];
@@ -80,6 +114,12 @@ export default function Index() {
   const displayPrompts = useMemo(() => prompts ?? [], [prompts]);
 
   const handleTagToggle = (tag: string) => {
+    // On a tag or tool page, each tag is a page of its own.
+    if (collection) {
+      goToCollectionOrFeed(tag === collectionTag ? "/" : tagPath(tag));
+      return;
+    }
+
     const nextTags = selectedTags.includes(tag)
       ? selectedTags.filter((t) => t !== tag)
       : [...selectedTags, tag];
@@ -96,6 +136,11 @@ export default function Index() {
   };
 
   const handleClearTags = () => {
+    if (collection) {
+      goToCollectionOrFeed("/");
+      return;
+    }
+
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("tag");
     nextParams.delete("page");
@@ -201,11 +246,18 @@ export default function Index() {
         {/* Main Prompt Feed */}
         <section className="px-4 sm:px-5 lg:px-6 xl:px-8 py-4 sm:py-6 lg:py-8 md:border-t border-border">
           <div className="max-w-[1920px] mx-auto">
-            <h1 className="font-serif text-xl sm:text-2xl mb-4 sm:mb-6">
-              {sortBy === "trending" && "Trending Prompts"}
-              {sortBy === "newest" && "Latest Prompts"}
-              {sortBy === "most_copied" && "Most Copied Prompts"}
-            </h1>
+            {text ? (
+              <div className="mb-4 sm:mb-6">
+                <h1 className="font-serif text-xl sm:text-2xl">{text.heading}</h1>
+                <p className="text-sm text-muted-foreground mt-1 sm:mt-2 max-w-2xl">{text.intro}</p>
+              </div>
+            ) : (
+              <h1 className="font-serif text-xl sm:text-2xl mb-4 sm:mb-6">
+                {sortBy === "trending" && "Trending Prompts"}
+                {sortBy === "newest" && "Latest Prompts"}
+                {sortBy === "most_copied" && "Most Copied Prompts"}
+              </h1>
+            )}
 
             {isError && <QueryError resource="prompts" onRetry={() => { void refetch(); }} retrying={isFetching} />}
             {promptsLoading ? (
@@ -228,7 +280,7 @@ export default function Index() {
                 </Button>
               </div>
             ) : displayPrompts.length === 0 ? (
-              searchQuery.trim() || selectedTags.length > 0 ? (
+              searchQuery.trim() || selectedTags.length > 0 || collection ? (
                 <div className="text-center py-12 sm:py-16 max-w-md mx-auto">
                   <p className="font-serif text-lg sm:text-xl text-muted-foreground">
                     No prompts found
@@ -240,6 +292,10 @@ export default function Index() {
                     variant="outline"
                     size="sm"
                     onClick={() => {
+                      if (collection) {
+                        navigate("/");
+                        return;
+                      }
                       // One update: two back to back would each start from
                       // the same old params, and the second would undo the first.
                       const nextParams = new URLSearchParams(searchParams);

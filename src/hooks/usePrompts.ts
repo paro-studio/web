@@ -44,16 +44,18 @@ const MIN_ROWS_TO_SORT = 200;
 export function usePrompts(options?: {
   selectedTags?: string[];
   searchQuery?: string;
+  /** Only prompts for this tool, exactly as stored in prompts.ai_tool. */
+  aiTool?: string;
   sortBy?: "trending" | "newest" | "most_copied";
   limit?: number;
   page?: number;
 }) {
   const { user, sessionLoading } = useAuth();
-  const { selectedTags = [], searchQuery = "", sortBy = "trending", limit = FEED_PAGE_SIZE, page = 1 } = options || {};
+  const { selectedTags = [], searchQuery = "", aiTool = "", sortBy = "trending", limit = FEED_PAGE_SIZE, page = 1 } = options || {};
   const rowsToFetch = Math.max(page * limit * 2, MIN_ROWS_TO_SORT);
 
   const trimmedQuery = searchQuery.trim();
-  const isSearch = Boolean(trimmedQuery || selectedTags.length > 0);
+  const isSearch = Boolean(trimmedQuery || selectedTags.length > 0 || aiTool);
   const tagsKey = JSON.stringify(selectedTags);
 
   // Search queries use server-side full-text search (searchPrompts).
@@ -92,13 +94,14 @@ export function usePrompts(options?: {
     // The user id is in the key because isLiked and isSaved depend on it.
     // When searching, include query and tags in the key to fetch via searchPrompts.
     queryKey: isSearch
-      ? ["prompts", "search", trimmedQuery, tagsKey, rowsToFetch, user?.id ?? null]
+      ? ["prompts", "search", trimmedQuery, tagsKey, aiTool, rowsToFetch, user?.id ?? null]
       : promptsQueryKey(rowsToFetch, user?.id),
     queryFn: async () => {
       const { prompts: allPrompts, error } = isSearch
         ? await searchPrompts({
             query: trimmedQuery || undefined,
             tags: selectedTags.length > 0 ? selectedTags : undefined,
+            aiTool: aiTool || undefined,
             limit: rowsToFetch,
           })
         : await getAllPrompts(rowsToFetch);

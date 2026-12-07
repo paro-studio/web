@@ -30,6 +30,26 @@ describe("sitemapEntries", () => {
   it("still lists the main pages with no prompts", () => {
     expect(sitemapEntries([])).toHaveLength(2);
   });
+
+  it("lists tag and tool pages only once they have enough prompts", () => {
+    const ids = Array.from({ length: 6 }, (_, i) => `${i}${P1.slice(1)}`);
+    const rows = ids.map((id, i) => ({
+      id,
+      user_id: A,
+      created_at: `2026-11-2${9 - i}T10:00:00+00:00`,
+      ai_tool: i < 5 ? "NANO BANANA (Gemini)" : "Midjourney",
+      tags: i < 5 ? ["movie poster", "sci-fi"] : ["vintage"],
+    }));
+
+    const locs = sitemapEntries(rows).map((entry) => entry.loc);
+
+    expect(locs).toContain("https://www.parostudios.in/tools/gemini");
+    expect(locs).toContain("https://www.parostudios.in/tags/movie-poster");
+    expect(locs).not.toContain("https://www.parostudios.in/tools/midjourney");
+    expect(locs).not.toContain("https://www.parostudios.in/tags/vintage");
+    expect(locs.some((loc) => loc.includes("sci-fi"))).toBe(false);
+    expect(sitemapEntries(rows).find((e) => e.loc.endsWith("/tools/gemini"))?.lastmod).toBe("2026-11-29");
+  });
 });
 
 describe("sitemapXml", () => {
@@ -57,7 +77,7 @@ describe("fetchSitemapPrompts", () => {
 
     expect(await fetchSitemapPrompts(env)).toHaveLength(1001);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[0][0])).toContain("select=id,user_id,created_at&");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("select=id,user_id,created_at,tags,ai_tool&");
     expect(String(fetchMock.mock.calls[1][0])).toContain("offset=1000");
   });
 
