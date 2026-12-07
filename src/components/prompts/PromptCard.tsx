@@ -1,4 +1,5 @@
 import { useSocialMutation } from "@/hooks/useSocialMutation";
+import { CardImage } from "./CardImage";
 import { copyPromptText } from "@/lib/copyPromptText";
 import { RatingInvitation } from "@/components/prompts/RatingInvitation";
 import { useCopyRatingInvitation } from "@/hooks/useCopyRatingInvitation";
@@ -247,8 +248,8 @@ export function PromptCard({
         {/* Image */}
         <Link to={`/prompt/${id}`} className="block">
           <div className="relative aspect-auto">
-            <img
-              src={imageUrl}
+            <CardImage
+              imageUrl={imageUrl}
               alt={title}
               className="w-full h-auto object-cover transition-transform duration-medium group-hover:scale-[1.02]"
               loading={priority ? "eager" : "lazy"}

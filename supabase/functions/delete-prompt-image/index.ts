@@ -129,7 +129,11 @@ Deno.serve(async (req) => {
     if (data.length > 0) return reply(200, { ok: "still in use" });
   }
 
-  const { error: fileError } = await admin.storage.from(BUCKET).remove([path]);
+  // With its small copy, if it has one (20261208000000). Removing a file that
+  // isn't there is not an error.
+  const thumb = path.match(/^([0-9a-f-]{36}\/[0-9a-f-]{36})\.(jpg|png|webp)$/);
+  const paths = thumb ? [path, `${thumb[1]}.thumb.jpg`] : [path];
+  const { error: fileError } = await admin.storage.from(BUCKET).remove(paths);
   if (fileError) {
     console.error(`Prompt ${deleted.id} is gone but its file ${path} is not`, fileError);
     return reply(500, { error: "Could not delete the file" });

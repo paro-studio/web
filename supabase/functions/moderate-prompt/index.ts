@@ -90,6 +90,23 @@ const RED = 0xb84a4a;
 const GOLD = 0xc9a45c;
 
 type Scores = Record<string, number>;
+
+/**
+ * An image's small copy, used on cards: <user id>/<uuid>.thumb.jpg next to
+ * <user id>/<uuid>.<ext> (20261208000000). Null for a path that has none.
+ */
+function thumbPathFor(path: string): string | null {
+  const match = path.match(/^([0-9a-f-]{36}\/[0-9a-f-]{36})\.(jpg|png|webp)$/);
+  return match ? `${match[1]}.thumb.jpg` : null;
+}
+
+/** The higher score in every category, so either picture going over counts. */
+function worstOf(a: Scores, b: Scores): Scores {
+  const worst: Scores = { ...a };
+  for (const [category, score] of Object.entries(b)) worst[category] = Math.max(worst[category] ?? 0, score);
+  return worst;
+}
+
 type Row = { id?: string; image_url?: string; title?: string; prompt?: string | null; tags?: string[] | null };
 
 function reply(status: number, body: Record<string, string>) {
@@ -255,10 +272,36 @@ Deno.serve(async (req) => {
   const ownImage = prompt.image_url.startsWith(ownPrefix);
   const words = [prompt.title, (prompt.tags ?? []).join(", "), prompt.prompt ?? ""].join("\n").trim();
 
-  const [imageScores, textScores] = await Promise.all([
+  const imagePath = ownImage ? prompt.image_url.slice(ownPrefix.length).split("?")[0] : null;
+  const thumbPath = imagePath ? thumbPathFor(imagePath) : null;
+  const thumbUrl = thumbPath ? `${ownPrefix}${thumbPath}` : null;
+
+  // The cards show the small copy, so it is checked too when there is one. It
+  // can only be uploaded before its image is on a prompt, so it is here now if
+  // it ever will be.
+  const thumbScoresFor = async (): Promise<Scores | null | undefined> => {
+    if (!thumbUrl) return undefined;
+    try {
+      const head = await fetch(thumbUrl, { method: "HEAD" });
+      if (head.status === 404 || head.status === 400) return undefined;
+    } catch {
+      return null;
+    }
+    return imageScoresFor(openAiKey, thumbUrl);
+  };
+
+  const [fullScores, thumbScores, textScores] = await Promise.all([
     imageChanged && ownImage ? imageScoresFor(openAiKey, prompt.image_url) : undefined,
+    imageChanged && ownImage ? thumbScoresFor() : undefined,
     textChanged && words ? scoresFor(openAiKey, { type: "text", text: words }, "text") : undefined,
   ]);
+  // A failed check on either picture is a failed image check.
+  const imageScores =
+    fullScores === null || thumbScores === null
+      ? null
+      : fullScores && thumbScores
+        ? worstOf(fullScores, thumbScores)
+        : fullScores;
 
   const image = judge("image", imageScores ?? undefined);
   const text = judge("text", textScores ?? undefined);
@@ -323,10 +366,10 @@ Deno.serve(async (req) => {
     return reply(500, { error: "Could not remove the prompt" });
   }
 
-  if (ownImage) {
-    const path = prompt.image_url.slice(ownPrefix.length).split("?")[0];
-    const { error: fileError } = await admin.storage.from(BUCKET).remove([path]);
-    if (fileError) console.error(`Removed prompt ${prompt.id} but not its file ${path}`, fileError);
+  if (imagePath) {
+    const paths = thumbPath ? [imagePath, thumbPath] : [imagePath];
+    const { error: fileError } = await admin.storage.from(BUCKET).remove(paths);
+    if (fileError) console.error(`Removed prompt ${prompt.id} but not its files ${paths.join(", ")}`, fileError);
   }
 
   await tellDiscord({
