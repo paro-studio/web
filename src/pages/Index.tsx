@@ -1,4 +1,5 @@
 import { QueryError } from "@/components/QueryError";
+import { MasonryGrid } from "@/components/feed/MasonryGrid";
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { Sparkles, Plus } from "lucide-react";
@@ -195,10 +196,11 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
         key={item.type === "image" ? item.data.id : item.data.id}
         item={item}
         onLoginRequired={() => setAuthModalOpen(true)}
-        // Enough to cover the first row on desktop and the first screen on
-        // mobile. One of these is the largest contentful paint, and lazy
-        // loading it was costing seconds. Everything below still lazy loads.
-        priority={index < 4}
+        // The grid fills row by row, so these are the top row: up to six
+        // across on desktop, and the first screen on mobile. One of these is
+        // the largest contentful paint, and lazy loading it was costing
+        // seconds. Everything below still lazy loads.
+        priority={index < 6}
       />
     ));
   };
@@ -278,7 +280,7 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
 
             {isError && <QueryError resource="prompts" onRetry={() => { void refetch(); }} retrying={isFetching} />}
             {promptsLoading ? (
-              <div className="masonry-grid">
+              <MasonryGrid>
                 {[...Array(8)].map((_, i) => (
                   <div key={i} className="masonry-item">
                     <Skeleton className="aspect-[3/4] rounded-xl" />
@@ -286,7 +288,7 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
                     <Skeleton className="h-3 sm:h-4 mt-1.5 sm:mt-2 w-1/2" />
                   </div>
                 ))}
-              </div>
+              </MasonryGrid>
             ) : isError && !prompts ? null : displayPrompts.length === 0 && page > 1 ? (
               <div className="text-center py-12 sm:py-16 max-w-md mx-auto">
                 <p className="font-serif text-lg sm:text-xl text-muted-foreground">
@@ -347,9 +349,9 @@ export default function Index({ collection }: { collection?: Collection } = {}) 
               )
             ) : (
               <>
-                <div className="masonry-grid">
+                <MasonryGrid>
                   {renderFeed()}
-                </div>
+                </MasonryGrid>
                 {(page > 1 || hasNextPage) && (
                   <FeedPagination
                     page={page}

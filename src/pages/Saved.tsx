@@ -1,4 +1,5 @@
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { MasonryGrid } from "@/components/feed/MasonryGrid";
 import { QueryError } from "@/components/QueryError";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -118,13 +119,13 @@ export default function Saved() {
 
             {isError && <QueryError resource="saved prompts" onRetry={() => { void refetch(); }} retrying={isFetching} />}
             {isError && !savedPrompts ? null : isLoading ? (
-              <div className="masonry-grid">
+              <MasonryGrid>
                 {[...Array(6)].map((_, i) => (
                   <div key={i} className="masonry-item">
                     <Skeleton className="aspect-[3/4] rounded-xl" />
                   </div>
                 ))}
-              </div>
+              </MasonryGrid>
             ) : savedPrompts?.length === 0 ? (
               <div className="text-center py-8 sm:py-12">
                 <p className="text-sm sm:text-base text-muted-foreground mb-3 sm:mb-4">No saved prompts yet</p>
@@ -133,7 +134,7 @@ export default function Saved() {
                 </Link>
               </div>
             ) : (
-              <div className="masonry-grid">
+              <MasonryGrid>
                 {savedPrompts?.map((prompt) => (
                   <PromptCard
                     key={prompt.id}
@@ -154,7 +155,7 @@ export default function Saved() {
                     onSaveChange={refetch}
                   />
                 ))}
-              </div>
+              </MasonryGrid>
             )}
           </div>
         </div>

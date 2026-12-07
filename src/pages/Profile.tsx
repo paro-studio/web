@@ -1,4 +1,5 @@
 import { useSocialMutation } from "@/hooks/useSocialMutation";
+import { MasonryGrid } from "@/components/feed/MasonryGrid";
 import { QueryError } from "@/components/QueryError";
 
 import { useState } from "react";
@@ -318,13 +319,13 @@ export default function Profile() {
 
             {promptsError && <QueryError resource="profile prompts" onRetry={() => { void refetchPrompts(); }} retrying={promptsFetching} />}
             {promptsError && !prompts ? null : promptsLoading ? (
-              <div className="masonry-grid">
+              <MasonryGrid>
                 {[...Array(6)].map((_, i) => (
                   <div key={i} className="masonry-item">
                     <Skeleton className="aspect-[3/4] rounded-xl" />
                   </div>
                 ))}
-              </div>
+              </MasonryGrid>
             ) : prompts?.length === 0 ? (
               isOwnProfile ? (
                 <div className="text-center py-12 sm:py-16 max-w-md mx-auto">
@@ -350,7 +351,7 @@ export default function Profile() {
                 </div>
               )
             ) : (
-              <div className="masonry-grid">
+              <MasonryGrid>
                 {prompts?.map((prompt) => (
                   <div key={prompt.id} className="masonry-item relative group/card">
                     <PromptCard
@@ -374,7 +375,7 @@ export default function Profile() {
                     />
                   </div>
                 ))}
-              </div>
+              </MasonryGrid>
             )}
           </div>
         </section>
