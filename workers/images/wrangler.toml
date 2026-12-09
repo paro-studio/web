@@ -1,0 +1,9 @@
+# images.parostudios.in. See index.ts.
+name = "paro-images"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+routes = [
+  { pattern = "images.parostudios.in", custom_domain = true },
+]

@@ -37,3 +37,25 @@ export function promptThumbUrl(imageUrl: string): string {
   const url = `${base.slice(0, at + marker.length)}${thumbPath}`;
   return query ? `${url}?${query}` : url;
 }
+
+// images.parostudios.in, the Cloudflare cache in front of prompt-images (see
+// workers/images). Supabase counts every image it serves against the plan's
+// egress; through here it serves each one about once a week.
+export const IMAGE_CDN = "https://images.parostudios.in/";
+
+/**
+ * The same prompt image or small copy, from the Cloudflare cache. Anything
+ * that isn't a prompt image comes back unchanged. The query string is dropped,
+ * since the cache ignores it. Show it with a fallback to the Supabase address
+ * (see CardImage), so images still appear if the cache is ever down.
+ */
+export function promptImageCdnUrl(url: string): string {
+  const base = url.split('?')[0];
+  const marker = '/storage/v1/object/public/prompt-images/';
+  const at = base.indexOf(marker);
+  if (at === -1) return url;
+
+  const path = base.slice(at + marker.length);
+  const isImage = PROMPT_IMAGE_PATH.test(path) || /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.thumb\.jpg$/.test(path);
+  return isImage ? `${IMAGE_CDN}${path}` : url;
+}

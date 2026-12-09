@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CardImage } from "@/components/prompts/CardImage";
 import { Check, Link as LinkIcon, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -164,8 +165,8 @@ export function SharePromptDialog({
     <div className="flex flex-col gap-5 min-w-0">
       {/* What they are about to send */}
       <div className="flex items-center gap-3 p-3 bg-secondary/50 rounded-sm min-w-0">
-        <img
-          src={imageUrl}
+        <CardImage
+          imageUrl={imageUrl}
           alt=""
           className="h-14 w-14 rounded-xl object-cover flex-shrink-0"
           loading="lazy"
