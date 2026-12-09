@@ -23,6 +23,8 @@ import { VerifiedBadge } from "@/components/VerifiedBadge";
 import type { PromptWithDetails } from "@/hooks/usePrompts";
 import { getAllPrompts, getPrompt, incrementCopyCount } from "@/services/supabase/prompts";
 import { copyPromptText } from "@/lib/copyPromptText";
+import { openInAppUrl, takeCopyAppHint } from "@/lib/androidApp";
+import { ToastAction } from "@/components/ui/toast";
 import { getProfile, getProfilesByIds } from "@/services/supabase/profiles";
 import { getLikeCount, getLikeCounts, getLikedPromptIds, isLiked as checkIsLiked } from "@/services/supabase/likes";
 import { getSavedPromptIds, isSaved as checkIsSaved } from "@/services/supabase/saves";
@@ -289,7 +291,21 @@ export default function PromptDetail() {
     queryClient.invalidateQueries({ queryKey: ["prompt", prompt.id] });
 
     setTimeout(() => setCopied(false), 2000);
-    toast({ title: "Prompt copied to clipboard" });
+    // On Android, now and then: the app offers to open the prompt's AI tool
+    // after a copy, which the website can't.
+    toast(
+      takeCopyAppHint()
+        ? {
+            title: "Prompt copied to clipboard",
+            description: "The Paro app offers to open the prompt's AI tool, like Gemini, right after you copy.",
+            action: (
+              <ToastAction altText="Get the Paro app" asChild>
+                <a href={openInAppUrl(location.pathname, "copy")}>Get app</a>
+              </ToastAction>
+            ),
+          }
+        : { title: "Prompt copied to clipboard" },
+    );
   };
 
   const handleLike = async () => {

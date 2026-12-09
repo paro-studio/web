@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Instagram, Github } from "lucide-react";
 import { DiscordIcon } from "@/components/prompts/brandIcons";
+import { playStoreUrl } from "@/lib/androidApp";
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -91,6 +92,23 @@ export function Footer() {
             <p className="text-xs text-muted-foreground pt-1">
               Follow us for daily inspiration.
             </p>
+            {/* Google's own badge artwork, which its brand rules require. The
+                image has its own clear space built in, hence the -ml. */}
+            <a
+              href={playStoreUrl("footer")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block -ml-2.5 pt-1"
+            >
+              <img
+                src="/google-play-badge.png"
+                alt="Get it on Google Play"
+                width={646}
+                height={250}
+                loading="lazy"
+                className="h-[60px] w-auto"
+              />
+            </a>
           </div>
         </div>
 
