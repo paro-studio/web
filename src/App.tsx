@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/routing/ProtectedRoute";
 import { ScrollManager } from "@/components/routing/ScrollManager";
+import { AppBar } from "@/components/layout/AppBar";
 
 // The feed is what most visits land on, so it ships in the main bundle. Paying
 // an extra round trip to fetch it as a chunk would slow down the common case.
@@ -118,6 +119,7 @@ const App = () => (
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
+            <AppBar />
           </BrowserRouter>
         </TooltipProvider>
       </AuthProvider>
