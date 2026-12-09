@@ -13,9 +13,12 @@ describe("CardImage", () => {
     expect(screen.getByRole("img")).toHaveAttribute("src", THUMB);
   });
 
-  it("falls back to the full image from Supabase when that fails, and stops there", () => {
+  it("falls back to the full image from the cache, then from Supabase, and stops there", () => {
     render(<CardImage imageUrl={IMAGE} alt="A" />);
     const img = screen.getByRole("img");
+
+    fireEvent.error(img);
+    expect(img).toHaveAttribute("src", `${CDN}/4465f647-e5d3-41ca-bbbd-80b4f62b8a27.webp`);
 
     fireEvent.error(img);
     expect(img).toHaveAttribute("src", IMAGE);
@@ -26,6 +29,7 @@ describe("CardImage", () => {
 
   it("starts from the small copy again when the card shows another prompt", () => {
     const { rerender } = render(<CardImage imageUrl={IMAGE} alt="A" />);
+    fireEvent.error(screen.getByRole("img"));
     fireEvent.error(screen.getByRole("img"));
 
     const other = IMAGE.replace("4465f647", "5565f647");
